@@ -61,6 +61,7 @@ def configure_app(app, environment):
         raise RuntimeError("Select development, testing or production.")
 
     app.config.from_object(CONFIGS[environment])
+    app.config["SECURELMS_MODE"] = environment
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url(environment)
 
     key = token_hex(32) if environment == "testing" else os.environ.get("SECURELMS_SECRET_KEY", "")

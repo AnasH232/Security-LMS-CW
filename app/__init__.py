@@ -1,13 +1,15 @@
 import os
 
 from flask import Flask, abort, render_template, request
-from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
 
+from .commands import bootstrap_admin_command, seed_demo_command, seed_roles_command
 from .config import configure_app
+from .models import db
 
-db = SQLAlchemy()
 csrf = CSRFProtect()
+migrate = Migrate(render_as_batch=False)
 
 
 def create_app(environment=None):
@@ -33,5 +35,9 @@ def create_app(environment=None):
         return render_template("404.html"), 404
 
     db.init_app(app)
+    migrate.init_app(app, db)
     csrf.init_app(app)
+    app.cli.add_command(seed_roles_command)
+    app.cli.add_command(bootstrap_admin_command)
+    app.cli.add_command(seed_demo_command)
     return app

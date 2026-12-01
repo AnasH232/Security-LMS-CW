@@ -1,6 +1,6 @@
 # SecureLMS
 
-SecureLMS is a starter app for Simpsons University. Open the homepage to see the app, or try an address that doesn't exist to see the “Page not found” screen.
+SecureLMS is a starter app for Simpsons University. It has a homepage, a “Page not found” screen, and a PostgreSQL database for the LMS.
 
 ## Run it locally
 
@@ -14,7 +14,11 @@ python -m pip install -r requirements.txt
 export SECURELMS_ENV=development
 export SECURELMS_DATABASE_URL='postgresql+psycopg:///securelms_dev'
 export SECURELMS_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+python -m flask --app wsgi db upgrade
+python -m flask --app wsgi seed-roles
 python -m flask --app wsgi run --host 127.0.0.1 --no-debug
 ```
 
 Open `http://127.0.0.1:5000/` in your browser. To stop the app, press **Ctrl+C** in the terminal.
+
+See the [database guide](docs/schema.md) for the tables and optional setup commands.
