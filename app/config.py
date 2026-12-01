@@ -1,0 +1,75 @@
+import os
+import re
+from secrets import token_hex
+
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+
+class Config:
+    DEBUG = False
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    WTF_CSRF_ENABLED = True
+
+
+class DevelopmentConfig(Config):
+    pass
+
+
+class TestingConfig(Config):
+    TESTING = True
+
+
+class ProductionConfig(Config):
+    SESSION_COOKIE_SECURE = True
+    PREFERRED_URL_SCHEME = "https"
+
+
+CONFIGS = {
+    "development": DevelopmentConfig,
+    "testing": TestingConfig,
+    "production": ProductionConfig,
+}
+
+
+def database_url(environment):
+    setting = "SECURELMS_DATABASE_URL"
+    if environment == "testing":
+        setting = "SECURELMS_TEST_DATABASE_URL"
+
+    try:
+        url = make_url(os.environ.get(setting, ""))
+    except (ArgumentError, ValueError):
+        raise RuntimeError(f"{setting} must be a PostgreSQL URL.") from None
+
+    if url.drivername != "postgresql+psycopg" or not url.database:
+        raise RuntimeError(f"{setting} must use postgresql+psycopg and name a database.")
+    if "dbname" in url.query:
+        raise RuntimeError(f"{setting} must name the database in the URL path.")
+
+    if environment == "testing" and url.database != "securelms_test":
+        raise RuntimeError(f"{setting} must point to the securelms_test database.")
+    if environment != "testing" and url.database == "securelms_test":
+        raise RuntimeError("The securelms_test database is reserved for testing.")
+
+    return url
+
+
+def configure_app(app, environment):
+    if environment not in CONFIGS:
+        raise RuntimeError("Select development, testing or production.")
+
+    app.config.from_object(CONFIGS[environment])
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_url(environment)
+
+    key = token_hex(32) if environment == "testing" else os.environ.get("SECURELMS_SECRET_KEY", "")
+    if len(key.strip()) < 32:
+        raise RuntimeError("Set SECURELMS_SECRET_KEY to a randomly generated secret.")
+    app.config["SECRET_KEY"] = key
+
+    if environment == "production":
+        hostname = os.environ.get("SECURELMS_HTTPS_HOST", "").strip()
+        if not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?", hostname):
+            raise RuntimeError("Set SECURELMS_HTTPS_HOST to a single HTTPS hostname.")
+        app.config["TRUSTED_HOSTS"] = [hostname.lower()]

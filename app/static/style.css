@@ -1,0 +1,26 @@
+body {
+    margin: 0;
+    background: #f8fafc;
+    color: #172538;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+}
+
+.container {
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+header {
+    background: #142c48;
+}
+
+header a {
+    color: #fff;
+    font-weight: 700;
+}
+
+a {
+    color: #174d88;
+}
