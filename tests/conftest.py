@@ -71,3 +71,92 @@ def auth_account(migrated_app):
         user = create_user("S-001", "Example Student", "student@example.test", password)
         db.session.add(UserRole(user_id=user.id, role_id=roles["STU"].id))
         return migrated_app, user.id, user.email, password
+
+
+@pytest.fixture
+def academic_data(migrated_app):
+    from datetime import UTC, datetime
+    from decimal import Decimal
+    from secrets import token_urlsafe
+
+    from sqlalchemy import select
+
+    from app.models import (
+        Assignment,
+        Course,
+        CourseMaterial,
+        Enrolment,
+        Grade,
+        Submission,
+        User,
+    )
+    from app.seed import seed_demo
+
+    password = token_urlsafe(20)
+    with migrated_app.app_context(), db.session.begin():
+        seed_demo(password)
+        users = {
+            user.university_id.removeprefix("DEMO-"): user.id
+            for user in db.session.scalars(select(User))
+        }
+        courses = dict(db.session.execute(select(Course.code, Course.id)).all())
+        db.session.add(
+            Enrolment(
+                course_id=courses["DEMO101"], student_id=users["STU-B"], status="active"
+            )
+        )
+        assignments = {}
+        for code, name, instructor in (
+            ("DEMO101", "Computing", "INS-A"),
+            ("DEMO201", "Design", "INS-B"),
+        ):
+            assignment = Assignment(
+                course_id=courses[code],
+                created_by=users[instructor],
+                title=f"{name} exercise",
+                description=f"{name} practice instructions",
+                due_at=datetime(2030, 1, 1, tzinfo=UTC),
+                max_grade=Decimal(100),
+            )
+            db.session.add(assignment)
+            db.session.add(
+                CourseMaterial(
+                    course_id=courses[code],
+                    uploaded_by=users[instructor],
+                    title=f"{name} reading",
+                    original_filename="private-example.pdf",
+                    storage_key=f"test-material-{code}",
+                    file_size=100,
+                    mime_type="application/pdf",
+                )
+            )
+            db.session.flush()
+            assignments[code] = assignment.id
+
+        submissions = {}
+        for course_code, student, instructor in (
+            ("DEMO101", "STU-A", "INS-A"),
+            ("DEMO101", "STU-B", "INS-A"),
+            ("DEMO201", "STU-B", "INS-B"),
+        ):
+            submission = Submission(
+                assignment_id=assignments[course_code],
+                student_id=users[student],
+                storage_key=f"test-submission-{course_code}-{student}",
+                original_filename="submission.pdf",
+                file_size=120,
+                mime_type="application/pdf",
+                status="submitted",
+            )
+            db.session.add(submission)
+            db.session.flush()
+            submissions[course_code, student] = submission.id
+            db.session.add(
+                Grade(
+                    submission_id=submission.id,
+                    graded_by=users[instructor],
+                    grade_value=Decimal("75.50"),
+                    feedback="Private example feedback",
+                )
+            )
+    return migrated_app, password, users, courses, assignments, submissions
