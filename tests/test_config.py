@@ -26,12 +26,17 @@ def test_production_is_default_and_debug_is_off(production_environment, monkeypa
     assert app.config["TRUSTED_HOSTS"] == ["securelms.example"]
 
 
-@pytest.mark.parametrize("setting", [
-    "SECURELMS_DATABASE_URL",
-    "SECURELMS_SECRET_KEY",
-    "SECURELMS_HTTPS_HOST",
-])
-def test_production_requires_configuration(production_environment, monkeypatch, setting):
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "SECURELMS_DATABASE_URL",
+        "SECURELMS_SECRET_KEY",
+        "SECURELMS_HTTPS_HOST",
+    ],
+)
+def test_production_requires_configuration(
+    production_environment, monkeypatch, setting
+):
     monkeypatch.delenv(setting)
 
     with pytest.raises(RuntimeError, match=setting):
@@ -59,11 +64,14 @@ def test_production_rejects_an_untrusted_host(production_environment):
 def test_production_accepts_https_on_the_trusted_host(production_environment):
     response = create_app().test_client().get("/", base_url="https://securelms.example")
 
-    assert response.status_code == 200
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/login"
 
 
 def test_testing_requires_a_dedicated_database(monkeypatch):
-    monkeypatch.setenv("SECURELMS_TEST_DATABASE_URL", "postgresql+psycopg:///securelms_dev")
+    monkeypatch.setenv(
+        "SECURELMS_TEST_DATABASE_URL", "postgresql+psycopg:///securelms_dev"
+    )
 
     with pytest.raises(RuntimeError, match="must point to the securelms_test database"):
         create_app("testing")
@@ -104,5 +112,24 @@ def test_development_cannot_use_the_test_database(monkeypatch):
 def test_wsgi_environment_cannot_select_testing(monkeypatch):
     monkeypatch.setenv("SECURELMS_ENV", "testing")
 
-    with pytest.raises(RuntimeError, match="Select the testing configuration explicitly"):
+    with pytest.raises(
+        RuntimeError, match="Select the testing configuration explicitly"
+    ):
         create_app()
+
+
+def test_proxy_headers_require_an_opt_in_and_loopback_peer(
+    production_environment, monkeypatch
+):
+    monkeypatch.setenv("SECURELMS_TRUST_LOOPBACK_PROXY", "1")
+    client = create_app().test_client()
+    options = {
+        "base_url": "http://securelms.example",
+        "headers": {"X-Forwarded-Proto": "https", "X-Forwarded-For": "192.0.2.20"},
+    }
+
+    direct = client.get("/", environ_overrides={"REMOTE_ADDR": "192.0.2.10"}, **options)
+    proxied = client.get("/", environ_overrides={"REMOTE_ADDR": "127.0.0.1"}, **options)
+
+    assert direct.status_code == 400
+    assert proxied.status_code == 302

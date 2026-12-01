@@ -24,3 +24,20 @@ header a {
 a {
     color: #174d88;
 }
+
+label {
+    display: block;
+    font-weight: 600;
+}
+
+input:not([type="hidden"]) {
+    box-sizing: border-box;
+    width: min(100%, 22rem);
+    padding: 0.5rem;
+    font: inherit;
+}
+
+button {
+    padding: 0.45rem 0.75rem;
+    font: inherit;
+}

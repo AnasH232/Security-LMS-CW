@@ -1,10 +1,9 @@
-def test_home_page_and_stylesheet_are_available(client):
+def test_home_redirects_to_login_and_stylesheet_is_available(client):
     response = client.get("/")
     stylesheet = client.get("/static/style.css")
 
-    assert response.status_code == 200
-    assert b"Learning Management System" in response.data
-    assert b'/static/style.css' in response.data
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/login"
     assert "Set-Cookie" not in response.headers
     assert stylesheet.status_code == 200
     assert stylesheet.mimetype == "text/css"

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | SecureLMS{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p>Signed in as {{ g.user.full_name }}</p>
+<ul>
+    {% for role in roles %}<li>{{ role }}</li>{% endfor %}
+</ul>
+<p><a href="{{ url_for('auth.change_password') }}">Change password</a></p>
+<form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Sign out</button>
+</form>
+{% endblock %}

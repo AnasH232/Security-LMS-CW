@@ -1,6 +1,6 @@
 # SecureLMS
 
-SecureLMS is a starter app for Simpsons University. It has a homepage, a “Page not found” screen, and a PostgreSQL database for the LMS.
+SecureLMS is a starter app for Simpsons University. Users can sign in, see their assigned roles, change their password, and sign out.
 
 ## Run it locally
 
@@ -19,6 +19,6 @@ python -m flask --app wsgi seed-roles
 python -m flask --app wsgi run --host 127.0.0.1 --no-debug
 ```
 
-Open `http://127.0.0.1:5000/` in your browser. To stop the app, press **Ctrl+C** in the terminal.
+Open `http://127.0.0.1:5000/` in your browser. Use a local demo account created with `python -m flask --app wsgi seed-demo`. To stop the app, press **Ctrl+C** in the terminal.
 
 See the [database guide](docs/schema.md) for the tables and optional setup commands.

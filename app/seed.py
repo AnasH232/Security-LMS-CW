@@ -1,6 +1,5 @@
 from uuid import uuid4
 
-from argon2 import PasswordHasher
 from sqlalchemy import or_, select, text
 
 from .models import (
@@ -16,6 +15,7 @@ from .models import (
     UserRole,
     db,
 )
+from .passwords import hasher
 
 ROLE_NAMES = {
     "STU": "Student",
@@ -70,8 +70,6 @@ DEMO_USERS = (
     ("SEC", "Demo Audit Officer", "SEC", None),
 )
 
-password_hasher = PasswordHasher()
-
 
 class SeedError(Exception):
     pass
@@ -125,7 +123,7 @@ def create_user(university_id, full_name, email, password):
         university_id=university_id,
         full_name=full_name,
         email=email,
-        password_hash=password_hasher.hash(password),
+        password_hash=hasher.hash(password),
     )
     db.session.add(user)
     db.session.flush()

@@ -1,4 +1,6 @@
 import re
+import sys
+from datetime import UTC, datetime
 
 import click
 from flask import current_app
@@ -6,22 +8,22 @@ from flask.cli import with_appcontext
 from sqlalchemy.exc import SQLAlchemyError
 
 from .models import db
+from .passwords import PASSWORD_ERROR, valid_password
+from .recovery import issue_recovery
 from .seed import SeedError, bootstrap_admin, seed_demo, seed_roles
 
 
 def prompt_password():
     password = click.prompt("Password", hide_input=True, confirmation_prompt=True)
-    if not 12 <= len(password) <= 256 or not password.strip():
-        raise click.ClickException(
-            "Enter a password of 12 to 256 characters with non-whitespace text."
-        )
+    if not valid_password(password):
+        raise click.ClickException(PASSWORD_ERROR)
     return password
 
 
 def run_setup(operation, *args):
     try:
         with db.session.begin():
-            operation(*args)
+            return operation(*args)
     except SeedError as error:
         raise click.ClickException(str(error)) from None
     except SQLAlchemyError:
@@ -72,3 +74,32 @@ def seed_demo_command():
         )
     run_setup(seed_demo, prompt_password())
     click.echo("Fictional demo data ready.")
+
+
+@click.command(
+    "issue-password-reset",
+    help="Issue a one-time recovery code as a System Administrator.",
+)
+@click.option("--system-id", required=True)
+@click.option("--user-id", required=True)
+@with_appcontext
+def issue_reset_command(system_id, user_id):
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise click.ClickException(
+            "Use a private interactive terminal to issue a recovery code."
+        )
+    system_id, user_id = system_id.strip().upper(), user_id.strip().upper()
+    if not all(
+        re.fullmatch(r"[A-Z0-9][A-Z0-9-]{0,39}", value)
+        for value in (system_id, user_id)
+    ):
+        raise click.ClickException("Enter valid university IDs.")
+
+    password = click.prompt("Your administrator password", hide_input=True)
+    if not valid_password(password):
+        raise click.ClickException("Unable to issue a recovery code.")
+    code = run_setup(issue_recovery, system_id, user_id, password, datetime.now(UTC))
+    if code is None:
+        raise click.ClickException("Unable to issue a recovery code.")
+    click.echo("Share the code privately with the account holder for /account/reset.")
+    click.echo(code)

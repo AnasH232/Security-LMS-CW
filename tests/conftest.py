@@ -56,3 +56,18 @@ def migrated_app(schema_app):
     result = schema_app.test_cli_runner().invoke(args=["db", "upgrade"])
     assert result.exit_code == 0, result.output
     return schema_app
+
+
+@pytest.fixture
+def auth_account(migrated_app):
+    from secrets import token_urlsafe
+
+    from app.models import UserRole
+    from app.seed import create_user, seed_roles
+
+    password = token_urlsafe(20)
+    with migrated_app.app_context(), db.session.begin():
+        roles = seed_roles()
+        user = create_user("S-001", "Example Student", "student@example.test", password)
+        db.session.add(UserRole(user_id=user.id, role_id=roles["STU"].id))
+        return migrated_app, user.id, user.email, password

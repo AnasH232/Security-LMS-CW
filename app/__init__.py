@@ -1,12 +1,20 @@
 import os
 
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, g, redirect, render_template, request, url_for
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
 
-from .commands import bootstrap_admin_command, seed_demo_command, seed_roles_command
+from .auth import auth
+from .commands import (
+    bootstrap_admin_command,
+    issue_reset_command,
+    seed_demo_command,
+    seed_roles_command,
+)
 from .config import configure_app
 from .models import db
+from .rate_limit import limiter, trust_loopback_proxy
+from .session_store import PostgreSQLSessions
 
 csrf = CSRFProtect()
 migrate = Migrate(render_as_batch=False)
@@ -20,6 +28,8 @@ def create_app(environment=None):
 
     app = Flask(__name__)
     configure_app(app, environment)
+    if app.config["TRUST_LOOPBACK_PROXY"]:
+        trust_loopback_proxy(app)
 
     @app.before_request
     def require_https():
@@ -28,16 +38,27 @@ def create_app(environment=None):
 
     @app.get("/")
     def home():
-        return render_template("home.html")
+        return redirect(url_for("auth.dashboard" if g.user else "auth.login"))
 
     @app.errorhandler(404)
     def page_not_found(error):
         return render_template("404.html"), 404
 
+    @app.after_request
+    def protect_account_pages(response):
+        if request.blueprint == "auth":
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Referrer-Policy"] = "same-origin"
+        return response
+
     db.init_app(app)
     migrate.init_app(app, db)
+    app.session_interface = PostgreSQLSessions(app)
     csrf.init_app(app)
+    limiter.init_app(app)
+    app.register_blueprint(auth)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)
+    app.cli.add_command(issue_reset_command)
     return app
