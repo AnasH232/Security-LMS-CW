@@ -1,36 +1,18 @@
-from flask import Blueprint, abort, render_template
+from flask import Blueprint, render_template
 from sqlalchemy import select
 
-from .audit import record_event
 from .models import Assignment, Course, CourseMaterial, db
 from .permissions import (
     can_list_courses,
     can_view_course,
     current_user,
+    deny_access,
     login_required,
+    record_id,
     visible_courses,
 )
 
 courses = Blueprint("courses", __name__)
-
-
-def record_id(value):
-    if len(value) > 10 or not value.isascii() or not value.isdecimal():
-        return None
-    number = int(value)
-    return number if 1 <= number <= 2_147_483_647 else None
-
-
-def deny_access(target_type, target_id=None, *, status=404):
-    record_event(
-        "access_denied",
-        "denied",
-        actor_id=current_user().id,
-        target_id=target_id,
-        target_type=target_type,
-    )
-    db.session.commit()
-    abort(status)
 
 
 @courses.get("/courses")

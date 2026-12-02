@@ -1,0 +1,176 @@
+from flask import Blueprint, abort, redirect, render_template, request, url_for
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from .audit import record_event
+from .forms import CourseForm, NewCourseForm
+from .models import Course, Department, db
+from .permissions import (
+    current_user,
+    deny_access,
+    department_ids,
+    has_department_scope,
+    login_required,
+    record_id,
+)
+
+department = Blueprint("department", __name__, url_prefix="/department")
+DUPLICATE_CODE = "This course code is already in use."
+ARCHIVED_COURSE = "This course is archived and can no longer be changed."
+
+
+def scoped_course(raw_id, permission):
+    user = current_user()
+    course_id = record_id(raw_id)
+    departments = department_ids(user, permission)
+    if course_id is None or not departments:
+        deny_access("course", course_id)
+
+    query = select(Course).where(
+        Course.id == course_id, Course.department_id.in_(departments)
+    )
+    if request.method == "POST":
+        query = query.with_for_update()
+    course = db.session.scalar(query)
+    if course is None or not has_department_scope(
+        user, course.department_id, permission
+    ):
+        deny_access("course", course_id)
+    return course
+
+
+def code_in_use(code, course_id=None):
+    query = select(Course.id).where(func.upper(Course.code) == code)
+    if course_id is not None:
+        query = query.where(Course.id != course_id)
+    return db.session.scalar(query.limit(1)) is not None
+
+
+def record_course_event(course, event_type, details=None):
+    record_event(
+        event_type,
+        "success",
+        actor_id=current_user().id,
+        target_type="course",
+        target_id=course.id,
+        details=details,
+    )
+
+
+def save_course(course, event_type):
+    try:
+        db.session.add(course)
+        db.session.flush()
+        record_course_event(course, event_type)
+        db.session.commit()
+    except IntegrityError as error:
+        db.session.rollback()
+        if error.orig.diag.constraint_name != "courses_code_key":
+            raise
+        return False
+    return True
+
+
+@department.get("/courses")
+@login_required
+def course_list():
+    user = current_user()
+    departments = department_ids(user, "course.read")
+    if not departments:
+        deny_access("department", status=403)
+
+    records = db.session.execute(
+        select(Course, Department.name)
+        .join(Department)
+        .where(Course.department_id.in_(departments))
+        .order_by(Department.name, Course.code)
+    ).all()
+    return render_template(
+        "department_courses.html",
+        records=records,
+        can_create=bool(department_ids(user, "course.create")),
+        editable_departments=department_ids(user, "course.edit"),
+    )
+
+
+@department.route("/courses/new", methods=["GET", "POST"])
+@login_required
+def create_course():
+    user = current_user()
+    departments = department_ids(user, "course.create")
+    if not departments:
+        deny_access("department", status=403)
+    form = NewCourseForm()
+    department_choices = db.session.execute(
+        select(Department.id, Department.name)
+        .where(Department.id.in_(departments))
+        .order_by(Department.name)
+    )
+    form.department_id.choices = [(number, name) for number, name in department_choices]
+
+    if request.method == "POST":
+        selected = record_id(request.form.get("department_id", ""))
+        if not has_department_scope(user, selected, "course.create"):
+            deny_access("department", selected)
+
+    if form.validate_on_submit():
+        course = Course(
+            code=form.code.data,
+            name=form.name.data,
+            description=form.description.data,
+            department_id=form.department_id.data,
+        )
+        if code_in_use(course.code) or not save_course(course, "course_created"):
+            return render_template(
+                "department_course_form.html", form=form, error=DUPLICATE_CODE
+            ), 409
+        return redirect(url_for("department.course_list"), code=303)
+
+    return render_template(
+        "department_course_form.html", form=form
+    ), 400 if form.errors else 200
+
+
+@department.route("/courses/<course_id>/edit", methods=["GET", "POST"])
+@login_required
+def edit_course(course_id):
+    action = request.form.get("action", "save") if request.method == "POST" else "save"
+    permission = "course.archive" if action == "archive" else "course.edit"
+    course = scoped_course(course_id, permission)
+    form = CourseForm(obj=course)
+    can_archive = has_department_scope(
+        current_user(), course.department_id, "course.archive"
+    )
+
+    if request.method == "POST":
+        if course.status == "archived":
+            return render_template(
+                "department_course_form.html",
+                form=form,
+                course=course,
+                error=ARCHIVED_COURSE,
+            ), 409
+        if "department_id" in request.form or action not in ("save", "archive"):
+            abort(400)
+        if action == "archive":
+            course.status = "archived"
+            save_course(course, "course_archived")
+            return redirect(url_for("department.course_list"), code=303)
+        if form.validate():
+            if not code_in_use(form.code.data, course.id):
+                course.code = form.code.data
+                course.name = form.name.data
+                course.description = form.description.data
+                if save_course(course, "course_updated"):
+                    return redirect(url_for("department.course_list"), code=303)
+            return render_template(
+                "department_course_form.html",
+                form=form,
+                course=course,
+                can_archive=can_archive,
+                error=DUPLICATE_CODE,
+            ), 409
+
+    return render_template(
+        "department_course_form.html", form=form, course=course, can_archive=can_archive
+    ), 400 if form.errors else 200

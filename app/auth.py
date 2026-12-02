@@ -8,7 +8,7 @@ from .audit import record_event
 from .forms import ChangePasswordForm, LoginForm, ResetPasswordForm
 from .models import Role, User, UserRole, db
 from .passwords import matches_password
-from .permissions import can_list_courses, login_required
+from .permissions import can_list_courses, department_ids, login_required
 from .rate_limit import account_bucket, limiter
 from .recovery import redeem_recovery, replace_password
 
@@ -107,7 +107,10 @@ def dashboard():
         .order_by(Role.name)
     ).all()
     return render_template(
-        "dashboard.html", roles=roles, show_courses=can_list_courses(g.user)
+        "dashboard.html",
+        roles=roles,
+        show_courses=can_list_courses(g.user),
+        show_department=bool(department_ids(g.user, "course.read")),
     )
 
 

@@ -1,8 +1,9 @@
 from functools import wraps
 
-from flask import g, redirect, url_for
+from flask import abort, g, redirect, url_for
 from sqlalchemy import false, or_, select
 
+from .audit import record_event
 from .models import (
     Assignment,
     Course,
@@ -20,6 +21,25 @@ COURSE_READ_PERMISSIONS = {"course.read", "material.read", "assignment.read"}
 
 def current_user():
     return g.get("user")
+
+
+def record_id(value):
+    if len(value) > 10 or not value.isascii() or not value.isdecimal():
+        return None
+    number = int(value)
+    return number if 1 <= number <= 2_147_483_647 else None
+
+
+def deny_access(target_type, target_id=None, *, status=404):
+    record_event(
+        "access_denied",
+        "denied",
+        actor_id=current_user().id,
+        target_id=target_id,
+        target_type=target_type,
+    )
+    db.session.commit()
+    abort(status)
 
 
 def login_required(view):
@@ -58,6 +78,14 @@ def has_department_scope(user, department_id, permission):
     return department_id is not None and has_permission(
         user, permission, role_code="DAD", department_id=department_id
     )
+
+
+def department_ids(user, permission):
+    return {
+        scope
+        for code, scope in permission_scopes(user, permission)
+        if code == "DAD" and scope is not None
+    }
 
 
 def instructor_courses(user, *, can_grade=False):

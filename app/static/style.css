@@ -30,7 +30,7 @@ label {
     font-weight: 600;
 }
 
-input:not([type="hidden"]) {
+input:not([type="hidden"]), select, textarea {
     box-sizing: border-box;
     width: min(100%, 22rem);
     padding: 0.5rem;

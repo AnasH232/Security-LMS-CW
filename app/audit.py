@@ -6,7 +6,13 @@ from .models import AuditLog, db
 
 
 def record_event(
-    event_type, outcome, actor_id=None, target_id=None, *, target_type=None
+    event_type,
+    outcome,
+    actor_id=None,
+    target_id=None,
+    *,
+    target_type=None,
+    details=None,
 ):
     if has_request_context():
         if "audit_request_id" not in g:
@@ -23,5 +29,6 @@ def record_event(
             target_type=target_type or ("user" if target_id is not None else None),
             target_id=target_id,
             request_id=request_id,
+            details=details or {},
         )
     )
