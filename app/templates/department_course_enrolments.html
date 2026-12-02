@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Course enrolments | SecureLMS{% endblock %}
+{% block content %}
+<h1>Enrolments for {{ course.name }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if records %}
+<table>
+    <thead><tr><th scope="col">Student</th><th scope="col">Status</th>{% if course.status == "active" %}<th scope="col">Action</th>{% endif %}</tr></thead>
+    <tbody>
+        {% for enrolment, name, university_id in records %}
+        <tr>
+            <td>{{ name }} ({{ university_id }})</td>
+            <td>{{ enrolment.status|capitalize }}</td>
+            {% if course.status == "active" %}
+            <td>
+            {% if enrolment.status == "active" %}
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="user_id" value="{{ enrolment.student_id }}">
+                    <button type="submit" name="action" value="withdraw">Withdraw</button>
+                </form>
+            {% endif %}
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No students have been enrolled in this course.</p>
+{% endif %}
+{% if course.status == "active" %}
+<h2>Enrol a student</h2>
+<form method="post">
+    {{ form.hidden_tag() }}
+    <p>{{ form.user_id.label }} {{ form.user_id() }}</p>
+    <button type="submit" name="action" value="enrol">Enrol student</button>
+</form>
+{% else %}
+<p>This course is archived.</p>
+{% endif %}
+<p><a href="{{ url_for('department.course_list') }}">Back to department courses</a></p>
+{% endblock %}

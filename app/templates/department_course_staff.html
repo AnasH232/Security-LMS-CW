@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Course instructors | SecureLMS{% endblock %}
+{% block content %}
+<h1>Instructors for {{ course.name }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if records %}
+<table>
+    <thead><tr><th scope="col">Instructor</th><th scope="col">Can grade</th>{% if course.status == "active" %}<th scope="col">Action</th>{% endif %}</tr></thead>
+    <tbody>
+        {% for member, name, university_id in records %}
+        <tr>
+            <td>{{ name }} ({{ university_id }})</td>
+            <td>{{ "Yes" if member.can_grade else "No" }}</td>
+            {% if course.status == "active" %}
+            <td>
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="user_id" value="{{ member.user_id }}">
+                    <button type="submit" name="action" value="remove">Remove</button>
+                </form>
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No instructors are assigned to this course.</p>
+{% endif %}
+{% if course.status == "active" %}
+<h2>Add an instructor or update their grading access</h2>
+<form method="post">
+    {{ form.hidden_tag() }}
+    <p>{{ form.user_id.label }} {{ form.user_id() }}</p>
+    <label>{{ form.can_grade() }} Can grade</label>
+    <button type="submit" name="action" value="save">Save instructor</button>
+</form>
+{% else %}
+<p>This course is archived.</p>
+{% endif %}
+<p><a href="{{ url_for('department.course_list') }}">Back to department courses</a></p>
+{% endblock %}

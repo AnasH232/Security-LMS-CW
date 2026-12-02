@@ -2,7 +2,7 @@ from auth_helpers import csrf, sign_in
 from sqlalchemy import select
 
 from app import db
-from app.models import AuditLog, Course
+from app.models import AuditLog, Course, CourseStaff, Enrolment, User
 
 
 def department_client(data, account="dad-a"):
@@ -153,3 +153,213 @@ def test_department_pages_require_department_role(academic_data):
         assert client.get(index + "/new").status_code == 403
         assert client.get(f"{index}/{courses['DEMO101']}/edit").status_code == 404
         assert b"Department courses" not in client.get("/dashboard").data
+
+
+def test_staff_assignment_updates_grading_and_course_visibility(academic_data):
+    app, _, users, courses, _, _ = academic_data
+    administrator = department_client(academic_data)
+    instructor = department_client(academic_data, "ins-b")
+    course_id = courses["DEMO101"]
+    user_id = users["INS-B"]
+    path = f"/department/courses/{course_id}/staff"
+    page = administrator.get(path)
+    token = csrf(page)
+    fields = {"csrf_token": token, "user_id": user_id, "action": "save"}
+
+    assert b"Demo Instructor A" in page.data
+    assert b"Demo Student" not in page.data
+    assert b"Demo Computing" not in instructor.get("/courses").data
+    assert administrator.post(path, data=fields).status_code == 303
+    assert b"Demo Computing" in instructor.get("/courses").data
+
+    with app.app_context():
+        assert db.session.get(CourseStaff, (course_id, user_id)).can_grade is False
+    assert (
+        administrator.post(path, data={**fields, "can_grade": "y"}).status_code == 303
+    )
+    with app.app_context():
+        assert db.session.get(CourseStaff, (course_id, user_id)).can_grade is True
+    assert (
+        administrator.post(path, data={**fields, "action": "remove"}).status_code == 303
+    )
+    assert instructor.get(f"/courses/{course_id}").status_code == 404
+
+    with app.app_context():
+        assert db.session.get(CourseStaff, (course_id, user_id)) is None
+        events = db.session.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.target_type == "course",
+                AuditLog.target_id == course_id,
+                AuditLog.outcome == "success",
+            )
+            .order_by(AuditLog.id)
+        ).all()
+        assert [event.event_type for event in events] == [
+            "course_instructor_assigned",
+            "course_grading_permission_changed",
+            "course_instructor_removed",
+        ]
+        assert [event.details for event in events] == [
+            {"instructor_id": user_id, "can_grade": False},
+            {"instructor_id": user_id, "can_grade": True},
+            {"instructor_id": user_id},
+        ]
+
+
+def test_staff_rejects_wrong_scope_invalid_instructors_and_archived_changes(
+    academic_data,
+):
+    app, _, users, courses, _, _ = academic_data
+    client = department_client(academic_data)
+    course_id = courses["DEMO101"]
+    path = f"/department/courses/{course_id}/staff"
+    foreign = f"/department/courses/{courses['DEMO201']}/staff"
+    token = csrf(client.get(path))
+    fields = {"csrf_token": token, "user_id": users["INS-B"], "action": "save"}
+
+    assert client.get(foreign).status_code == 404
+    assert client.post(foreign, data=fields).status_code == 404
+    assert (
+        client.post(
+            path, data={"user_id": users["INS-B"], "action": "save"}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(path, data={**fields, "user_id": users["STU-A"]}).status_code == 400
+    )
+    assert client.post(path, data={**fields, "action": "remove"}).status_code == 400
+    with app.app_context():
+        db.session.get(User, users["INS-B"]).status = "disabled"
+        db.session.commit()
+    assert client.post(path, data=fields).status_code == 400
+
+    edit = f"/department/courses/{course_id}/edit"
+    assert (
+        client.post(edit, data={"csrf_token": token, "action": "archive"}).status_code
+        == 303
+    )
+    assert client.post(path, data=fields).status_code == 409
+    assert (
+        client.post(
+            path, data={**fields, "action": "remove", "user_id": users["INS-A"]}
+        ).status_code
+        == 409
+    )
+    with app.app_context():
+        assert db.session.get(CourseStaff, (course_id, users["INS-B"])) is None
+        assert (
+            db.session.get(CourseStaff, (course_id, users["INS-A"])).can_grade is True
+        )
+
+
+def test_enrol_withdraw_and_reenrol_updates_an_existing_student_session(academic_data):
+    app, _, users, courses, _, _ = academic_data
+    course_id = courses["DEMO201"]
+    student_id = users["STU-A"]
+    administrator = department_client(academic_data, "dad-b")
+    student = department_client(academic_data, "stu-a")
+    path = f"/department/courses/{course_id}/enrolments"
+    page = administrator.get(path)
+    fields = {"csrf_token": csrf(page), "user_id": student_id, "action": "enrol"}
+    query = select(Enrolment).where(
+        Enrolment.course_id == course_id, Enrolment.student_id == student_id
+    )
+
+    assert page.status_code == 200
+    assert b"Demo Student" in page.data and b"Demo Instructor" not in page.data
+    assert student.get(f"/courses/{course_id}").status_code == 404
+    assert administrator.post(path, data=fields).status_code == 303
+    assert student.get(f"/courses/{course_id}").status_code == 200
+    with app.app_context():
+        enrolment = db.session.scalars(query).one()
+        initial_row = enrolment.id, enrolment.enrolled_at
+
+    assert (
+        administrator.post(path, data={**fields, "action": "withdraw"}).status_code
+        == 303
+    )
+    assert student.get(f"/courses/{course_id}").status_code == 404
+    assert b"Withdrawn" in administrator.get(path).data
+    with app.app_context():
+        enrolment = db.session.scalars(query).one()
+        assert enrolment.status == "withdrawn"
+        assert (enrolment.id, enrolment.enrolled_at) == initial_row
+
+    assert administrator.post(path, data=fields).status_code == 303
+    assert b"Demo Design" in student.get("/courses").data
+    with app.app_context():
+        enrolment = db.session.scalars(query).one()
+        assert (enrolment.id, enrolment.enrolled_at) == initial_row
+        assert enrolment.status == "active"
+        events = db.session.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.target_type == "course",
+                AuditLog.target_id == course_id,
+                AuditLog.outcome == "success",
+            )
+            .order_by(AuditLog.id)
+        ).all()
+        assert [event.event_type for event in events] == [
+            "student_enrolled",
+            "student_withdrawn",
+            "student_reenrolled",
+        ]
+        assert all(event.details == {"student_id": student_id} for event in events)
+
+
+def test_enrolments_reject_forged_wrong_role_duplicate_and_archived_changes(
+    academic_data,
+):
+    app, _, users, courses, _, _ = academic_data
+    course_id = courses["DEMO101"]
+    client = department_client(academic_data)
+    path = f"/department/courses/{course_id}/enrolments"
+    other = f"/department/courses/{courses['DEMO201']}/enrolments"
+    token = csrf(client.get(path))
+    fields = {"csrf_token": token, "user_id": users["STU-A"], "action": "enrol"}
+
+    assert client.get(other).status_code == 404
+    assert client.post(other, data=fields).status_code == 404
+    assert (
+        client.post(
+            path, data={"user_id": users["STU-A"], "action": "withdraw"}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(path, data={**fields, "user_id": users["INS-A"]}).status_code == 400
+    )
+    assert client.post(path, data=fields).status_code == 409
+
+    assert client.post(path, data={**fields, "action": "withdraw"}).status_code == 303
+    with app.app_context():
+        db.session.get(User, users["STU-A"]).status = "disabled"
+        db.session.commit()
+    assert client.post(path, data=fields).status_code == 400
+
+    assert (
+        client.post(
+            f"/department/courses/{course_id}/edit",
+            data={"csrf_token": token, "action": "archive"},
+        ).status_code
+        == 303
+    )
+    assert client.post(path, data=fields).status_code == 409
+    assert (
+        client.post(
+            path, data={**fields, "action": "withdraw", "user_id": users["STU-B"]}
+        ).status_code
+        == 409
+    )
+    with app.app_context():
+        enrolments = dict(
+            db.session.execute(
+                select(Enrolment.student_id, Enrolment.status).where(
+                    Enrolment.course_id == course_id
+                )
+            ).all()
+        )
+        assert enrolments == {users["STU-A"]: "withdrawn", users["STU-B"]: "active"}

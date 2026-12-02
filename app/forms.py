@@ -1,5 +1,5 @@
 from flask_wtf import FlaskForm
-from wtforms import PasswordField, SelectField, StringField, TextAreaField
+from wtforms import BooleanField, PasswordField, SelectField, StringField, TextAreaField
 from wtforms.validators import (
     DataRequired,
     EqualTo,
@@ -38,6 +38,15 @@ class CourseForm(FlaskForm):
 
 class NewCourseForm(CourseForm):
     department_id = SelectField("Department", coerce=int, validators=[InputRequired()])
+
+
+class CourseStaffForm(FlaskForm):
+    user_id = SelectField("Instructor", coerce=int, validators=[InputRequired()])
+    can_grade = BooleanField("Can grade")
+
+
+class EnrolmentForm(FlaskForm):
+    user_id = SelectField("Student", coerce=int, validators=[InputRequired()])
 
 
 def check_password_length(form, field):

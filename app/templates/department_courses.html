@@ -10,6 +10,12 @@
     {% if course.status == "active" and course.department_id in editable_departments %}
     <a href="{{ url_for('department.edit_course', course_id=course.id) }}">Manage course</a>
     {% endif %}
+    {% if course.department_id in staff_departments %}
+    <a href="{{ url_for('department.course_staff', course_id=course.id) }}">Instructors</a>
+    {% endif %}
+    {% if course.department_id in enrolment_departments %}
+    <a href="{{ url_for('department.course_enrolments', course_id=course.id) }}">Enrolments</a>
+    {% endif %}
 </section>
 {% else %}
 <p>There are no courses in your departments yet.</p>

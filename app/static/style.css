@@ -30,11 +30,16 @@ label {
     font-weight: 600;
 }
 
-input:not([type="hidden"]), select, textarea {
+input:not([type="hidden"]):not([type="checkbox"]), select, textarea {
     box-sizing: border-box;
     width: min(100%, 22rem);
     padding: 0.5rem;
     font: inherit;
+}
+
+th, td {
+    padding: 0.35rem 0.75rem 0.35rem 0;
+    text-align: left;
 }
 
 button {
