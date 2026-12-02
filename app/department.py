@@ -5,11 +5,13 @@ from sqlalchemy.exc import IntegrityError
 from .audit import record_event
 from .forms import CourseForm, CourseStaffForm, EnrolmentForm, NewCourseForm
 from .models import (
+    Assignment,
     Course,
     CourseStaff,
     Department,
     Enrolment,
     Role,
+    Submission,
     User,
     UserRole,
     db,
@@ -101,6 +103,7 @@ def course_list():
         editable_departments=department_ids(user, "course.edit"),
         staff_departments=department_ids(user, "course.staff.manage"),
         enrolment_departments=department_ids(user, "enrolment.manage"),
+        can_report=bool(department_ids(user, "report.department.read")),
     )
 
 
@@ -369,4 +372,44 @@ def find_enrolment(course_id, user_id):
         select(Enrolment).where(
             Enrolment.course_id == course_id, Enrolment.student_id == user_id
         )
+    )
+
+
+def department_counts(department_id):
+    courses = select(Course.id).where(Course.department_id == department_id)
+    assignments = select(Assignment.id).where(Assignment.course_id.in_(courses))
+    return (
+        db.session.scalar(select(func.count()).select_from(courses.subquery())),
+        db.session.scalar(
+            select(func.count(Enrolment.id)).where(
+                Enrolment.course_id.in_(courses), Enrolment.status == "active"
+            )
+        ),
+        db.session.scalar(select(func.count()).select_from(assignments.subquery())),
+        db.session.scalar(
+            select(func.count(Submission.id)).where(
+                Submission.assignment_id.in_(assignments)
+            )
+        ),
+    )
+
+
+@department.get("/reports")
+@login_required
+def reports():
+    user = current_user()
+    scope = department_ids(user, "report.department.read")
+    if not scope:
+        deny_access("department", status=403)
+
+    departments = db.session.scalars(
+        select(Department)
+        .where(Department.id.in_(scope))
+        .order_by(Department.name, Department.id)
+    ).all()
+    rows = [(item.name, *department_counts(item.id)) for item in departments]
+    return render_template(
+        "department_reports.html",
+        rows=rows,
+        show_courses=bool(department_ids(user, "course.read")),
     )

@@ -1,8 +1,10 @@
+import re
+
 from auth_helpers import csrf, sign_in
 from sqlalchemy import select
 
 from app import db
-from app.models import AuditLog, Course, CourseStaff, Enrolment, User
+from app.models import AuditLog, Course, CourseStaff, Enrolment, Role, User, UserRole
 
 
 def department_client(data, account="dad-a"):
@@ -363,3 +365,64 @@ def test_enrolments_reject_forged_wrong_role_duplicate_and_archived_changes(
             ).all()
         )
         assert enrolments == {users["STU-A"]: "withdrawn", users["STU-B"]: "active"}
+
+
+def report_counts(response):
+    return [int(number) for number in re.findall(rb"<td>([0-9]+)</td>", response.data)]
+
+
+def test_department_reports_only_include_scoped_counts(academic_data):
+    app, *_ = academic_data
+    path = "/department/reports"
+    assert app.test_client().get(path).location == "/login"
+    tech_admin = department_client(academic_data)
+    arts_admin = department_client(academic_data, "dad-b")
+
+    tech = tech_admin.get(path)
+    arts = arts_admin.get(path)
+    assert tech.status_code == arts.status_code == 200
+    assert tech.headers["Cache-Control"] == "no-store"
+    assert b"Demo Technology" in tech.data and b"Demo Arts" not in tech.data
+    assert b"Demo Arts" in arts.data and b"Demo Technology" not in arts.data
+    assert report_counts(tech) == [1, 2, 1, 2]
+    assert report_counts(arts) == [1, 1, 1, 1]
+    assert b"/department/reports" in tech_admin.get("/department/courses").data
+    for page in (tech, arts):
+        for value in (
+            b"Private example feedback",
+            b"75.50",
+            b"submission.pdf",
+            b"Demo Student",
+        ):
+            assert value not in page.data
+
+    for account in ("stu-a", "ins-a", "sys", "sec"):
+        client = department_client(academic_data, account)
+        assert client.get(path).status_code == 403
+
+
+def test_report_counts_multiple_assigned_departments_and_updates_with_withdrawal(
+    academic_data,
+):
+    app, _, users, courses, _, _ = academic_data
+    course_id = courses["DEMO101"]
+    with app.app_context(), db.session.begin():
+        arts = db.session.get(Course, courses["DEMO201"]).department_id
+        dad = db.session.scalar(select(Role.id).where(Role.code == "DAD"))
+        db.session.add(
+            UserRole(user_id=users["DAD-A"], role_id=dad, department_id=arts)
+        )
+
+    client = department_client(academic_data)
+    before = client.get("/department/reports")
+    assert report_counts(before) == [1, 1, 1, 1, 1, 2, 1, 2]
+    path = f"/department/courses/{course_id}/enrolments"
+    token = csrf(client.get(path))
+    assert (
+        client.post(
+            path,
+            data={"csrf_token": token, "user_id": users["STU-B"], "action": "withdraw"},
+        ).status_code
+        == 303
+    )
+    assert report_counts(client.get("/department/reports")) == [1, 1, 1, 1, 1, 1, 1, 2]

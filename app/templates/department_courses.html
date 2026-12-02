@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Department courses</h1>
 {% if can_create %}<p><a href="{{ url_for('department.create_course') }}">Add a course</a></p>{% endif %}
+{% if can_report %}<p><a href="{{ url_for('department.reports') }}">Department report</a></p>{% endif %}
 {% for course, department_name in records %}
 <section>
     <h2><a href="{{ url_for('courses.course_detail', course_id=course.id) }}">{{ course.name }}</a></h2>

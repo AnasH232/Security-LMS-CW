@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Department report | SecureLMS{% endblock %}
+{% block content %}
+<h1>Department report</h1>
+<table>
+    <thead>
+        <tr>
+            <th scope="col">Department</th>
+            <th scope="col">Courses</th>
+            <th scope="col">Active enrolments</th>
+            <th scope="col">Assignments</th>
+            <th scope="col">Submissions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for name, courses, enrolments, assignments, submissions in rows %}
+        <tr>
+            <th scope="row">{{ name }}</th>
+            <td>{{ courses }}</td>
+            <td>{{ enrolments }}</td>
+            <td>{{ assignments }}</td>
+            <td>{{ submissions }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% if show_courses %}<p><a href="{{ url_for('department.course_list') }}">Back to department courses</a></p>{% endif %}
+{% endblock %}
