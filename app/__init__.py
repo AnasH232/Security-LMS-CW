@@ -12,6 +12,7 @@ from .commands import (
     seed_roles_command,
 )
 from .config import configure_app
+from .courses import courses
 from .models import db
 from .rate_limit import limiter, trust_loopback_proxy
 from .session_store import PostgreSQLSessions
@@ -45,8 +46,8 @@ def create_app(environment=None):
         return render_template("404.html"), 404
 
     @app.after_request
-    def protect_account_pages(response):
-        if request.blueprint == "auth":
+    def protect_private_pages(response):
+        if request.blueprint in ("auth", "courses"):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "same-origin"
         return response
@@ -57,6 +58,7 @@ def create_app(environment=None):
     csrf.init_app(app)
     limiter.init_app(app)
     app.register_blueprint(auth)
+    app.register_blueprint(courses)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)

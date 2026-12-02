@@ -8,6 +8,7 @@ from .audit import record_event
 from .forms import ChangePasswordForm, LoginForm, ResetPasswordForm
 from .models import Role, User, UserRole, db
 from .passwords import matches_password
+from .permissions import can_list_courses, login_required
 from .rate_limit import account_bucket, limiter
 from .recovery import redeem_recovery, replace_password
 
@@ -96,9 +97,8 @@ def too_many_attempts(error):
 
 
 @auth.get("/dashboard")
+@login_required
 def dashboard():
-    if g.user is None:
-        return redirect(url_for("auth.login"))
     roles = db.session.scalars(
         select(Role.name)
         .join(UserRole)
@@ -106,7 +106,9 @@ def dashboard():
         .distinct()
         .order_by(Role.name)
     ).all()
-    return render_template("dashboard.html", roles=roles)
+    return render_template(
+        "dashboard.html", roles=roles, show_courses=can_list_courses(g.user)
+    )
 
 
 @auth.post("/logout")
@@ -119,10 +121,8 @@ def logout():
 
 
 @auth.route("/account/password", methods=["GET", "POST"])
+@login_required
 def change_password():
-    if g.user is None:
-        return redirect(url_for("auth.login"))
-
     form = ChangePasswordForm()
     error = None
     if form.validate_on_submit():

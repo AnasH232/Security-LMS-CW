@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ assignment.title }} | SecureLMS{% endblock %}
+{% block content %}
+<h1>{{ assignment.title }}</h1>
+<p>{{ assignment.description }}</p>
+<dl>
+    <dt>Due</dt>
+    <dd>{{ assignment.due_at.isoformat(sep=" ", timespec="minutes") }}</dd>
+    <dt>Maximum marks</dt>
+    <dd>{{ assignment.max_grade }}</dd>
+</dl>
+<p><a href="{{ url_for('courses.course_detail', course_id=assignment.course_id) }}">Back to course</a></p>
+{% endblock %}
