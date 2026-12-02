@@ -4,6 +4,7 @@ from sqlalchemy import select
 from .models import Assignment, Course, CourseMaterial, db
 from .permissions import (
     can_list_courses,
+    can_teach_course,
     can_view_course,
     current_user,
     deny_access,
@@ -58,6 +59,7 @@ def course_detail(course_id):
         course=course,
         materials=materials,
         assignments=assignments,
+        can_teach=can_teach_course(user, course.id, "course.read"),
     )
 
 

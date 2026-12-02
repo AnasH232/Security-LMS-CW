@@ -121,6 +121,12 @@ def is_active_enrolment(user, course_id):
     )
 
 
+def can_teach_course(user, course_id, permission):
+    return has_permission(user, permission, role_code="INS") and is_assigned_instructor(
+        user, course_id
+    )
+
+
 def course_scope_filters(user, permission):
     if permission not in COURSE_READ_PERMISSIONS:
         return []

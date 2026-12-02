@@ -4,6 +4,7 @@
 <h1>{{ course.name }}</h1>
 <p>{{ course.code }}{% if course.status == "archived" %} · Archived{% endif %}</p>
 {% if course.description %}<p>{{ course.description }}</p>{% endif %}
+{% if can_teach %}<p><a href="{{ url_for('instructor.course_page', course_id=course.id) }}">Teaching page</a></p>{% endif %}
 {% if materials %}
 <h2>Course materials</h2>
 <ul>

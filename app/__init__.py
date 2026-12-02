@@ -14,6 +14,7 @@ from .commands import (
 from .config import configure_app
 from .courses import courses
 from .department import department
+from .instructor import instructor
 from .models import db
 from .rate_limit import limiter, trust_loopback_proxy
 from .session_store import PostgreSQLSessions
@@ -48,7 +49,7 @@ def create_app(environment=None):
 
     @app.after_request
     def protect_private_pages(response):
-        if request.blueprint in ("auth", "courses", "department"):
+        if request.blueprint in ("auth", "courses", "department", "instructor"):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "same-origin"
         return response
@@ -61,6 +62,7 @@ def create_app(environment=None):
     app.register_blueprint(auth)
     app.register_blueprint(courses)
     app.register_blueprint(department)
+    app.register_blueprint(instructor)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)

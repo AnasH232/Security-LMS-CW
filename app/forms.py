@@ -1,5 +1,15 @@
+from decimal import Decimal
+
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, PasswordField, SelectField, StringField, TextAreaField
+from wtforms import (
+    BooleanField,
+    DateTimeLocalField,
+    DecimalField,
+    PasswordField,
+    SelectField,
+    StringField,
+    TextAreaField,
+)
 from wtforms.validators import (
     DataRequired,
     EqualTo,
@@ -18,6 +28,36 @@ def strip_text(value):
 
 def normalize_code(value):
     return strip_text(value).upper()
+
+
+def validate_marks(form, field):
+    value = field.data
+    if (
+        value is None
+        or not value.is_finite()
+        or not Decimal("0.01") <= value <= Decimal("999999.99")
+        or value != value.quantize(Decimal("0.01"))
+    ):
+        raise ValidationError("Enter a positive mark with up to two decimal places.")
+
+
+class AssignmentForm(FlaskForm):
+    title = StringField(
+        "Assignment title",
+        filters=[strip_text],
+        validators=[DataRequired(), Length(max=200)],
+    )
+    description = TextAreaField(
+        "Instructions",
+        filters=[strip_text],
+        validators=[DataRequired(), Length(max=8000)],
+    )
+    due_at = DateTimeLocalField(
+        "Due date and time (UTC)", format="%Y-%m-%dT%H:%M", validators=[InputRequired()]
+    )
+    max_grade = DecimalField(
+        "Maximum marks", validators=[InputRequired(), validate_marks]
+    )
 
 
 class CourseForm(FlaskForm):

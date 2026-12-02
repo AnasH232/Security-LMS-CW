@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Teaching {{ course.name }} | SecureLMS{% endblock %}
+{% block content %}
+<h1>Teaching {{ course.name }}</h1>
+{% if course.status == "archived" %}<p>This course is archived.</p>{% endif %}
+{% if can_edit %}<p><a href="{{ url_for('instructor.add_assignment', course_id=course.id) }}">Add an assignment</a></p>{% endif %}
+<h2>Assignments</h2>
+<ul>
+    {% for assignment in assignments %}
+    <li>
+        <a href="{{ url_for('courses.assignment_detail', assignment_id=assignment.id) }}">{{ assignment.title }}</a>
+        {% if can_edit %}<a href="{{ url_for('instructor.edit_assignment', assignment_id=assignment.id) }}">Edit</a>{% endif %}
+    </li>
+    {% else %}
+    <li>No assignments yet.</li>
+    {% endfor %}
+</ul>
+<p><a href="{{ url_for('courses.course_detail', course_id=course.id) }}">Back to course</a></p>
+{% endblock %}
