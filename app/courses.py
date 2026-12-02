@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from flask import Blueprint, render_template
 from sqlalchemy import select
 
@@ -8,10 +10,13 @@ from .permissions import (
     can_view_course,
     current_user,
     deny_access,
+    has_permission,
+    is_active_enrolment,
     login_required,
     record_id,
     visible_courses,
 )
+from .student import own_submission, submission_block_reason
 
 courses = Blueprint("courses", __name__)
 
@@ -66,13 +71,12 @@ def course_detail(course_id):
 @courses.get("/assignments/<assignment_id>")
 @login_required
 def assignment_detail(assignment_id):
+    user = current_user()
     assignment_id = record_id(assignment_id)
     if assignment_id is None:
         deny_access("assignment")
 
-    course_ids = visible_courses(current_user(), "assignment.read").with_only_columns(
-        Course.id
-    )
+    course_ids = visible_courses(user, "assignment.read").with_only_columns(Course.id)
     assignment = db.session.scalar(
         select(Assignment).where(
             Assignment.id == assignment_id, Assignment.course_id.in_(course_ids)
@@ -81,4 +85,25 @@ def assignment_detail(assignment_id):
     if assignment is None:
         deny_access("assignment", assignment_id)
 
-    return render_template("assignment_detail.html", assignment=assignment)
+    submission = None
+    can_submit = False
+    block_reason = None
+    may_create = has_permission(user, "submission.create", role_code="STU")
+    may_read = has_permission(user, "submission.read", role_code="STU")
+    if (may_create or may_read) and is_active_enrolment(user, assignment.course_id):
+        submission = own_submission(assignment.id, user)
+        if may_create:
+            course = db.session.get(Course, assignment.course_id)
+            block_reason = submission_block_reason(
+                course, assignment, submission, datetime.now(UTC)
+            )
+            can_submit = block_reason is None
+
+    return render_template(
+        "assignment_detail.html",
+        assignment=assignment,
+        download_id=submission.id if submission is not None and may_read else None,
+        replacing=submission is not None,
+        can_submit=can_submit,
+        block_reason=block_reason,
+    )

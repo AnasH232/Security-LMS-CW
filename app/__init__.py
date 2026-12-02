@@ -19,6 +19,7 @@ from .instructor import instructor
 from .models import db
 from .rate_limit import limiter, trust_loopback_proxy
 from .session_store import PostgreSQLSessions
+from .student import student
 
 csrf = CSRFProtect()
 migrate = Migrate(render_as_batch=False)
@@ -42,7 +43,8 @@ def create_app(environment=None):
 
     @app.before_request
     def allow_pdf_upload():
-        if request.method == "POST" and request.endpoint == "instructor.add_material":
+        pdf_endpoints = ("instructor.add_material", "student.submit_assignment")
+        if request.method == "POST" and request.endpoint in pdf_endpoints:
             request.max_content_length = MAX_PDF_BYTES + MAX_FORM_BYTES
 
     @app.get("/")
@@ -61,6 +63,7 @@ def create_app(environment=None):
             "department",
             "files",
             "instructor",
+            "student",
         ):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers["Referrer-Policy"] = "same-origin"
@@ -76,6 +79,7 @@ def create_app(environment=None):
     app.register_blueprint(department)
     app.register_blueprint(instructor)
     app.register_blueprint(files)
+    app.register_blueprint(student)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)

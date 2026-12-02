@@ -11,6 +11,7 @@
     <li>
         <a href="{{ url_for('courses.assignment_detail', assignment_id=assignment.id) }}">{{ assignment.title }}</a>
         {% if can_edit %}<a href="{{ url_for('instructor.edit_assignment', assignment_id=assignment.id) }}">Edit</a>{% endif %}
+        {% if can_review %}<a href="{{ url_for('instructor.list_submissions', assignment_id=assignment.id) }}">View submissions</a>{% endif %}
     </li>
     {% else %}
     <li>No assignments yet.</li>

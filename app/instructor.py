@@ -6,7 +6,7 @@ from sqlalchemy import select
 from .audit import record_event
 from .files import InvalidPDF, save_upload
 from .forms import AssignmentForm, MaterialForm
-from .models import Assignment, Course, CourseMaterial, Grade, Submission, db
+from .models import Assignment, Course, CourseMaterial, Grade, Submission, User, db
 from .permissions import (
     can_teach_course,
     current_user,
@@ -78,6 +78,7 @@ def course_page(course_id):
         and can_teach_course(user, course.id, "material.write"),
         can_edit=course.status == "active"
         and can_teach_course(user, course.id, "assignment.write"),
+        can_review=can_teach_course(user, course.id, "submission.read"),
     )
 
 
@@ -193,3 +194,21 @@ def add_material(course_id):
         or ("This course is archived." if course.status == "archived" else None),
         back_url=url_for("instructor.course_page", course_id=course.id),
     ), status
+
+
+@instructor.get("/assignments/<assignment_id>/submissions")
+@login_required
+def list_submissions(assignment_id):
+    assignment, course = teaching_assignment(assignment_id, "submission.read")
+    submissions = db.session.execute(
+        select(Submission, User.full_name, User.university_id)
+        .join(User, User.id == Submission.student_id)
+        .where(Submission.assignment_id == assignment.id)
+        .order_by(User.full_name, Submission.id)
+    ).all()
+    return render_template(
+        "instructor_submissions.html",
+        course=course,
+        assignment=assignment,
+        submissions=submissions,
+    )

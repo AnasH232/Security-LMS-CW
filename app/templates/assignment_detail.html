@@ -9,5 +9,13 @@
     <dt>Maximum marks</dt>
     <dd>{{ assignment.max_grade }}</dd>
 </dl>
+{% if can_submit %}
+<p><a href="{{ url_for('student.submit_assignment', assignment_id=assignment.id) }}">{{ 'Replace PDF' if replacing else 'Submit a PDF' }}</a></p>
+{% elif block_reason %}
+<p>{{ block_reason }}</p>
+{% endif %}
+{% if download_id %}
+<p><a href="{{ url_for('files.submission_download', submission_id=download_id) }}">Download your submission</a></p>
+{% endif %}
 <p><a href="{{ url_for('courses.course_detail', course_id=assignment.course_id) }}">Back to course</a></p>
 {% endblock %}

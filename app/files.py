@@ -14,6 +14,7 @@ from .audit import record_event
 from .config import MAX_PDF_BYTES
 from .models import Course, CourseMaterial, Submission, db
 from .permissions import (
+    can_view_submission,
     current_user,
     deny_access,
     login_required,
@@ -215,4 +216,18 @@ def material_download(course_id, material_id):
     response = pdf_response(material) if material is not None else None
     if response is None:
         deny_access("course_material", material_id)
+    return response
+
+
+@files.get("/submissions/<submission_id>/download")
+@login_required
+def submission_download(submission_id):
+    submission_id = record_id(submission_id)
+    submission = db.session.get(Submission, submission_id) if submission_id else None
+    if submission is None or not can_view_submission(current_user(), submission):
+        deny_access("submission", submission_id)
+
+    response = pdf_response(submission)
+    if response is None:
+        deny_access("submission", submission_id)
     return response
