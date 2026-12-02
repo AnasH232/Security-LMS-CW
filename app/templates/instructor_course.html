@@ -4,6 +4,7 @@
 <h1>Teaching {{ course.name }}</h1>
 {% if course.status == "archived" %}<p>This course is archived.</p>{% endif %}
 {% if can_edit %}<p><a href="{{ url_for('instructor.add_assignment', course_id=course.id) }}">Add an assignment</a></p>{% endif %}
+{% if can_upload %}<p><a href="{{ url_for('instructor.add_material', course_id=course.id) }}">Add course material</a></p>{% endif %}
 <h2>Assignments</h2>
 <ul>
     {% for assignment in assignments %}

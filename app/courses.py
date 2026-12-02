@@ -40,8 +40,8 @@ def course_detail(course_id):
 
     materials = []
     if can_view_course(user, course, "material.read"):
-        materials = db.session.scalars(
-            select(CourseMaterial.title)
+        materials = db.session.execute(
+            select(CourseMaterial.id, CourseMaterial.title)
             .where(CourseMaterial.course_id == course.id)
             .order_by(CourseMaterial.title)
         ).all()

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileField, FileRequired
 from wtforms import (
     BooleanField,
     DateTimeLocalField,
@@ -28,6 +29,20 @@ def strip_text(value):
 
 def normalize_code(value):
     return strip_text(value).upper()
+
+
+class PDFForm(FlaskForm):
+    document = FileField(
+        "PDF file",
+        validators=[FileRequired()],
+        render_kw={"accept": ".pdf,application/pdf"},
+    )
+
+
+class MaterialForm(PDFForm):
+    title = StringField(
+        "Title", filters=[strip_text], validators=[DataRequired(), Length(max=200)]
+    )
 
 
 def validate_marks(form, field):

@@ -11,9 +11,10 @@ from .commands import (
     seed_demo_command,
     seed_roles_command,
 )
-from .config import configure_app
+from .config import MAX_FORM_BYTES, MAX_PDF_BYTES, configure_app
 from .courses import courses
 from .department import department
+from .files import files
 from .instructor import instructor
 from .models import db
 from .rate_limit import limiter, trust_loopback_proxy
@@ -39,6 +40,11 @@ def create_app(environment=None):
         if environment == "production" and not request.is_secure:
             abort(400, "HTTPS is required.")
 
+    @app.before_request
+    def allow_pdf_upload():
+        if request.method == "POST" and request.endpoint == "instructor.add_material":
+            request.max_content_length = MAX_PDF_BYTES + MAX_FORM_BYTES
+
     @app.get("/")
     def home():
         return redirect(url_for("auth.dashboard" if g.user else "auth.login"))
@@ -49,8 +55,14 @@ def create_app(environment=None):
 
     @app.after_request
     def protect_private_pages(response):
-        if request.blueprint in ("auth", "courses", "department", "instructor"):
-            response.headers["Cache-Control"] = "no-store"
+        if request.blueprint in (
+            "auth",
+            "courses",
+            "department",
+            "files",
+            "instructor",
+        ):
+            response.headers.setdefault("Cache-Control", "no-store")
             response.headers["Referrer-Policy"] = "same-origin"
         return response
 
@@ -63,6 +75,7 @@ def create_app(environment=None):
     app.register_blueprint(courses)
     app.register_blueprint(department)
     app.register_blueprint(instructor)
+    app.register_blueprint(files)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)

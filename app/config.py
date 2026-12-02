@@ -1,10 +1,14 @@
 import os
 import re
 from datetime import timedelta
+from pathlib import Path
 from secrets import token_hex
 
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
+
+MAX_FORM_BYTES = 64 * 1024
+MAX_PDF_BYTES = 10 * 1024 * 1024
 
 
 class Config:
@@ -15,7 +19,8 @@ class Config:
     SESSION_COOKIE_PATH = "/"
     SESSION_REFRESH_EACH_REQUEST = False
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
-    MAX_CONTENT_LENGTH = 64 * 1024
+    MAX_CONTENT_LENGTH = MAX_FORM_BYTES
+    UPLOAD_DIR = None
     TRUST_LOOPBACK_PROXY = False
     WTF_CSRF_ENABLED = True
 
@@ -81,6 +86,20 @@ def configure_app(app, environment):
     if len(key.strip()) < 32:
         raise RuntimeError("Set SECURELMS_SECRET_KEY to a randomly generated secret.")
     app.config["SECRET_KEY"] = key
+
+    if environment != "testing":
+        upload_dir = os.environ.get("SECURELMS_UPLOAD_DIR", "").strip()
+        if not upload_dir and environment == "production":
+            upload_dir = "/var/lib/securelms/uploads"
+        if upload_dir:
+            directory = Path(upload_dir)
+            if not directory.is_absolute() or directory.resolve().is_relative_to(
+                Path(app.root_path).resolve().parent
+            ):
+                raise RuntimeError(
+                    "SECURELMS_UPLOAD_DIR must be an absolute path outside the project."
+                )
+            app.config["UPLOAD_DIR"] = directory.resolve()
 
     if environment == "production":
         proxy_setting = os.environ.get("SECURELMS_TRUST_LOOPBACK_PROXY", "0")

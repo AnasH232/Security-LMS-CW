@@ -41,6 +41,7 @@ def schema_app(app, monkeypatch):
             test_url.render_as_string(hide_password=False),
         )
         isolated_app = create_app("testing")
+        isolated_app.config["UPLOAD_DIR"] = app.config["UPLOAD_DIR"]
         try:
             yield isolated_app
         finally:

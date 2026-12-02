@@ -4,8 +4,9 @@ from flask import Blueprint, abort, redirect, render_template, request, url_for
 from sqlalchemy import select
 
 from .audit import record_event
-from .forms import AssignmentForm
-from .models import Assignment, Course, Grade, Submission, db
+from .files import InvalidPDF, save_upload
+from .forms import AssignmentForm, MaterialForm
+from .models import Assignment, Course, CourseMaterial, Grade, Submission, db
 from .permissions import (
     can_teach_course,
     current_user,
@@ -73,6 +74,8 @@ def course_page(course_id):
         "instructor_course.html",
         course=course,
         assignments=assignments,
+        can_upload=course.status == "active"
+        and can_teach_course(user, course.id, "material.write"),
         can_edit=course.status == "active"
         and can_teach_course(user, course.id, "assignment.write"),
     )
@@ -151,3 +154,42 @@ def add_assignment(course_id):
 def edit_assignment(assignment_id):
     assignment, course = teaching_assignment(assignment_id, "assignment.write")
     return assignment_form(course, assignment)
+
+
+@instructor.route("/courses/<course_id>/materials/new", methods=["GET", "POST"])
+@login_required
+def add_material(course_id):
+    course = teaching_course(course_id, "material.write")
+    form = MaterialForm()
+    error = None
+    status = 200
+    if form.validate_on_submit():
+        material = CourseMaterial(
+            course_id=course.id, uploaded_by=current_user().id, title=form.title.data
+        )
+        try:
+            save_upload(
+                material,
+                form.document.data,
+                event="material_uploaded",
+                target_type="course_material",
+                details={"course_id": course.id},
+            )
+        except InvalidPDF as exc:
+            error, status = str(exc), 400
+        else:
+            return redirect(
+                url_for("instructor.course_page", course_id=course.id), code=303
+            )
+    elif form.errors:
+        status = 400
+    return render_template(
+        "upload_pdf.html",
+        heading="Add course material",
+        name=course.name,
+        form=form if course.status == "active" else None,
+        action_label="Upload material",
+        error=error
+        or ("This course is archived." if course.status == "archived" else None),
+        back_url=url_for("instructor.course_page", course_id=course.id),
+    ), status

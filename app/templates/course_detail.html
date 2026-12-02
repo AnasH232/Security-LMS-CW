@@ -8,8 +8,8 @@
 {% if materials %}
 <h2>Course materials</h2>
 <ul>
-{% for title in materials %}
-    <li>{{ title }}</li>
+{% for material in materials %}
+    <li><a href="{{ url_for('files.material_download', course_id=course.id, material_id=material.id) }}">{{ material.title }}</a></li>
 {% endfor %}
 </ul>
 {% endif %}
