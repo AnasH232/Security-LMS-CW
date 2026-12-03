@@ -8,6 +8,7 @@
 </ul>
 {% if show_courses %}<p><a href="{{ url_for('courses.course_list') }}">Courses</a></p>{% endif %}
 {% if show_grades %}<p><a href="{{ url_for('student.grades') }}">My grades</a></p>{% endif %}
+{% if show_admin %}<p><a href="{{ url_for('system_admin.users') }}">Manage accounts</a></p>{% endif %}
 {% if show_department %}<p><a href="{{ url_for('department.course_list') }}">Department courses</a></p>{% endif %}
 <p><a href="{{ url_for('auth.change_password') }}">Change password</a></p>
 {% endblock %}

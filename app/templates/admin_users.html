@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Manage accounts | SecureLMS{% endblock %}
+{% block content %}
+<h1>Manage accounts</h1>
+<p><a href="{{ url_for('system_admin.new_user') }}">Create account</a></p>
+<table>
+    <thead><tr><th>Account</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for user in users %}
+        <tr>
+            <td>{{ user.full_name }} ({{ user.university_id }})</td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.status }}</td>
+            <td>
+                <a href="{{ url_for('system_admin.status', user_id=user.id) }}">Status and recovery</a>
+                {% if show_roles %}<a href="{{ url_for('system_admin.roles', user_id=user.id) }}">Manage roles</a>{% endif %}
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+<p><a href="{{ url_for('auth.dashboard') }}">Back to dashboard</a></p>
+{% endblock %}

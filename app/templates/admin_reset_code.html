@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Recovery code | SecureLMS{% endblock %}
+{% block content %}
+<h1>Recovery code</h1>
+<p>Share this one-time code privately with the account holder. It expires in 15 minutes.</p>
+<p><code>{{ code }}</code></p>
+<p>Ask them to use <strong>Use a recovery code</strong> on the sign-in page.</p>
+<p><a href="{{ url_for('system_admin.users') }}">Back to accounts</a></p>
+{% endblock %}

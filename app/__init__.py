@@ -20,6 +20,7 @@ from .models import db
 from .rate_limit import limiter, trust_loopback_proxy
 from .session_store import PostgreSQLSessions
 from .student import student
+from .system_admin import system_admin
 
 csrf = CSRFProtect()
 migrate = Migrate(render_as_batch=False)
@@ -64,6 +65,7 @@ def create_app(environment=None):
             "files",
             "instructor",
             "student",
+            "system_admin",
         ):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers["Referrer-Policy"] = "same-origin"
@@ -80,6 +82,7 @@ def create_app(environment=None):
     app.register_blueprint(instructor)
     app.register_blueprint(files)
     app.register_blueprint(student)
+    app.register_blueprint(system_admin)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)

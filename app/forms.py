@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 from flask_wtf import FlaskForm
@@ -150,3 +151,51 @@ class ResetPasswordForm(FlaskForm):
     confirm_password = PasswordField(
         "Confirm new password", validators=[InputRequired(), EqualTo("new_password")]
     )
+
+
+class AdminPasswordForm(FlaskForm):
+    current_password = PasswordField(
+        "Your current password", validators=[InputRequired(), Length(max=256)]
+    )
+
+
+class NewAccountForm(AdminPasswordForm):
+    university_id = StringField(
+        "University ID",
+        filters=[normalize_code],
+        validators=[DataRequired(), Length(max=40)],
+    )
+    full_name = StringField(
+        "Full name", filters=[strip_text], validators=[DataRequired(), Length(max=150)]
+    )
+    email = StringField(
+        "Email",
+        filters=[strip_text, str.lower],
+        validators=[DataRequired(), Length(max=254)],
+        widget=EmailInput(),
+    )
+    initial_password = PasswordField(
+        "Initial passphrase", validators=[InputRequired(), check_password_length]
+    )
+
+    def validate_university_id(self, field):
+        if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{0,39}", field.data):
+            raise ValidationError(
+                "Enter a university ID using letters, numbers and hyphens."
+            )
+
+    def validate_email(self, field):
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", field.data):
+            raise ValidationError("Enter a valid university email address.")
+
+
+class AccountStatusForm(AdminPasswordForm):
+    status = SelectField(
+        "Status", choices=[("active", "Active"), ("disabled", "Disabled")]
+    )
+
+
+class AccountRoleForm(AdminPasswordForm):
+    action = SelectField("Action", choices=[("grant", "Grant"), ("revoke", "Revoke")])
+    role_id = SelectField("Role", coerce=int)
+    department_id = SelectField("Department", coerce=int)

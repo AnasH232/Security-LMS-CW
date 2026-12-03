@@ -53,6 +53,10 @@ def issue_recovery(system_id, target_id, password, now):
         record_event("password_reset_issued", "denied", actor_id=actor.id)
         return None
 
+    return create_reset_token(actor, target, now)
+
+
+def create_reset_token(actor, target, now):
     discard_unused_tokens(target.id)
     code = token_urlsafe(32)
     db.session.add(
