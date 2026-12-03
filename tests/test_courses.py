@@ -1,4 +1,4 @@
-from auth_helpers import sign_in
+from auth_helpers import csrf, sign_in
 from sqlalchemy import select
 
 from app import db
@@ -103,7 +103,9 @@ def test_denied_and_missing_objects_are_indistinguishable_and_audited(academic_d
         denied = client.get(f"/{section}/{number}")
         missing = client.get(f"/{section}/{number + 100}")
         assert denied.status_code == missing.status_code == 404
-        assert denied.data == missing.data
+        denied_page = denied.data.replace(csrf(denied).encode(), b"CSRF token")
+        missing_page = missing.data.replace(csrf(missing).encode(), b"CSRF token")
+        assert denied_page == missing_page
         assert denied.headers["Cache-Control"] == "no-store"
         assert b"Design" not in denied.data
 

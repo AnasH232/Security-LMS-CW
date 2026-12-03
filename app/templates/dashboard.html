@@ -9,8 +9,4 @@
 {% if show_courses %}<p><a href="{{ url_for('courses.course_list') }}">Courses</a></p>{% endif %}
 {% if show_department %}<p><a href="{{ url_for('department.course_list') }}">Department courses</a></p>{% endif %}
 <p><a href="{{ url_for('auth.change_password') }}">Change password</a></p>
-<form method="post" action="{{ url_for('auth.logout') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit">Sign out</button>
-</form>
 {% endblock %}

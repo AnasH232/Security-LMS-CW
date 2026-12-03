@@ -10,6 +10,12 @@
     <header>
         <div class="container">
             <a href="{{ url_for('home') }}">SecureLMS</a>
+            {% if g.user %}
+            <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Sign out</button>
+            </form>
+            {% endif %}
         </div>
     </header>
     <main class="container">
