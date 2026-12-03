@@ -7,22 +7,95 @@ body {
 }
 
 .container {
-    max-width: 48rem;
-    margin: 0 auto;
-    padding: 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 1rem clamp(1rem, 3vw, 2.5rem);
 }
 
 header {
     background: #142c48;
 }
 
-header a {
-    color: #fff;
-    font-weight: 700;
+header .container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
 }
 
-a {
-    color: #174d88;
+header a {
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+header form {
+    margin: 0;
+}
+
+main {
+    overflow-wrap: anywhere;
+}
+
+main h1:first-child {
+    margin-top: 0;
+}
+
+main section + section {
+    margin-top: 1.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #cbd5e1;
+}
+
+button,
+main a {
+    display: inline-block;
+    box-sizing: border-box;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid #174d88;
+    border-radius: 0.25rem;
+    background: #eaf2fb;
+    color: #153a63;
+    font: inherit;
+    line-height: 1.25;
+    text-decoration: none;
+}
+
+button {
+    cursor: pointer;
+}
+
+main button {
+    background: #174d88;
+    color: #fff;
+}
+
+main a:hover,
+header button:hover {
+    background: #d9e9fa;
+}
+
+main button:hover {
+    background: #123d6d;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #156dc1;
+    outline-offset: 2px;
+}
+
+header :focus-visible {
+    outline-color: #fff;
+}
+
+li + li {
+    margin-top: 0.4rem;
 }
 
 label {
@@ -30,19 +103,41 @@ label {
     font-weight: 600;
 }
 
-input:not([type="hidden"]):not([type="checkbox"]), select, textarea {
+input:not([type="hidden"]):not([type="checkbox"]),
+select,
+textarea {
     box-sizing: border-box;
-    width: min(100%, 22rem);
+    width: min(100%, 28rem);
     padding: 0.5rem;
+    border: 1px solid #8696a8;
+    border-radius: 0.25rem;
+    background: #fff;
+    color: inherit;
     font: inherit;
+}
+
+textarea {
+    min-height: 5rem;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
 }
 
 th, td {
-    padding: 0.35rem 0.75rem 0.35rem 0;
+    padding: 0.5rem;
+    border-bottom: 1px solid #cbd5e1;
     text-align: left;
+    vertical-align: top;
 }
 
-button {
-    padding: 0.45rem 0.75rem;
-    font: inherit;
+th {
+    background: #edf2f8;
+}
+
+[role="alert"] {
+    color: #8d2020;
+    font-weight: 600;
 }
