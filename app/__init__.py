@@ -2,7 +2,8 @@ import os
 
 from flask import Flask, abort, g, redirect, render_template, request, url_for
 from flask_migrate import Migrate
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from sqlalchemy.exc import SQLAlchemyError
 
 from .auth import auth
 from .commands import (
@@ -18,6 +19,7 @@ from .files import files
 from .instructor import instructor
 from .models import db
 from .rate_limit import limiter, trust_loopback_proxy
+from .security import security
 from .session_store import PostgreSQLSessions
 from .student import student
 from .system_admin import system_admin
@@ -56,19 +58,47 @@ def create_app(environment=None):
     def page_not_found(error):
         return render_template("404.html"), 404
 
+    @app.errorhandler(403)
+    def forbidden(error):
+        return render_template(
+            "request_error.html",
+            title="Access denied",
+            message="You do not have access to this page.",
+        ), 403
+
+    @app.errorhandler(CSRFError)
+    def invalid_form(error):
+        return render_template(
+            "request_error.html",
+            title="Invalid form",
+            message="Open the form again and resubmit it.",
+        ), 400
+
+    @app.errorhandler(500)
+    def server_error(error):
+        return render_template(
+            "request_error.html",
+            title="Server error",
+            message="The request could not be completed.",
+        ), 500
+
+    @app.errorhandler(SQLAlchemyError)
+    def database_error(error):
+        db.session.rollback()
+        app.logger.warning("Database request failed.")
+        return server_error(error)[0], 503
+
     @app.after_request
-    def protect_private_pages(response):
-        if request.blueprint in (
-            "auth",
-            "courses",
-            "department",
-            "files",
-            "instructor",
-            "student",
-            "system_admin",
-        ):
+    def protect_responses(response):
+        if g.get("user") is not None or request.blueprint in ("auth", "files"):
             response.headers.setdefault("Cache-Control", "no-store")
-            response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'; form-action 'self'"
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "same-origin"
         return response
 
     db.init_app(app)
@@ -83,6 +113,7 @@ def create_app(environment=None):
     app.register_blueprint(files)
     app.register_blueprint(student)
     app.register_blueprint(system_admin)
+    app.register_blueprint(security)
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)

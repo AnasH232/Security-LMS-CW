@@ -10,5 +10,7 @@
 {% if show_grades %}<p><a href="{{ url_for('student.grades') }}">My grades</a></p>{% endif %}
 {% if show_admin %}<p><a href="{{ url_for('system_admin.users') }}">Manage accounts</a></p>{% endif %}
 {% if show_department %}<p><a href="{{ url_for('department.course_list') }}">Department courses</a></p>{% endif %}
+{% if show_audit %}<p><a href="{{ url_for('security.audit') }}">Audit log</a> · <a href="{{ url_for('security.events') }}">Security events</a></p>{% endif %}
+{% if show_health %}<p><a href="{{ url_for('security.health') }}">Application health</a></p>{% endif %}
 <p><a href="{{ url_for('auth.change_password') }}">Change password</a></p>
 {% endblock %}

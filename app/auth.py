@@ -115,6 +115,8 @@ def dashboard():
         "dashboard.html",
         roles=roles,
         show_courses=can_list_courses(g.user),
+        show_audit=has_permission(g.user, "audit.read", role_code="SEC"),
+        show_health=has_permission(g.user, "health.read"),
         show_admin=has_permission(g.user, "user.manage", role_code="SYS"),
         show_grades=has_permission(g.user, "grade.read", role_code="STU"),
         show_department=bool(department_ids(g.user, "course.read")),

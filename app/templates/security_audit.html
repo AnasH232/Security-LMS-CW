@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | SecureLMS{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p><a href="{{ url_for('security.audit') }}">Audit log</a> · <a href="{{ url_for('security.events') }}">Security events</a></p>
+<form method="get">
+    <p><label for="event">Event type</label> <input id="event" name="event" maxlength="80" value="{{ event }}"></p>
+    <p><label for="outcome">Outcome</label>
+       <select id="outcome" name="outcome">
+        <option value="">All outcomes</option>
+        {% for option in outcomes %}<option{% if outcome == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+       </select></p>
+    <button type="submit">Filter</button>
+</form>
+{% if entries %}
+<table>
+    <thead><tr><th>Time</th><th>Event</th><th>Outcome</th><th>Actor ID</th><th>Target</th><th>Request ID</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for row, details in entries %}
+        <tr>
+            <td>{{ row.created_at.isoformat(sep=" ", timespec="seconds") }}</td>
+            <td>{{ row.event_type }}</td>
+            <td>{{ row.outcome }}</td>
+            <td>{{ row.actor_user_id if row.actor_user_id is not none else "—" }}</td>
+            <td>{{ row.target_type or "—" }}{% if row.target_id is not none %} #{{ row.target_id }}{% endif %}</td>
+            <td>{{ row.request_id }}</td>
+            <td>{% for key, value in details.items() %}{{ key }} {{ value }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No events match these filters.</p>
+{% endif %}
+<p>
+{% if page > 1 %}<a href="{{ url_for(request.endpoint, page=page-1, event=event, outcome=outcome) }}">Previous page</a>{% endif %}
+{% if next_page %}<a href="{{ url_for(request.endpoint, page=page+1, event=event, outcome=outcome) }}">Next page</a>{% endif %}
+</p>
+<p><a href="{{ url_for('auth.dashboard') }}">Back to dashboard</a></p>
+{% endblock %}

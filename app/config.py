@@ -77,6 +77,7 @@ def configure_app(app, environment):
     app.config.from_object(CONFIGS[environment])
     app.config["SECURELMS_MODE"] = environment
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url(environment)
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"hide_parameters": True}
 
     key = (
         token_hex(32)
