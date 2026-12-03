@@ -112,3 +112,26 @@ def submit_assignment(assignment_id):
         error=error,
         back_url=url_for("courses.assignment_detail", assignment_id=assignment.id),
     ), status
+
+
+@student.get("/my/grades")
+@login_required
+def grades():
+    user = current_user()
+    if not has_permission(user, "grade.read", role_code="STU"):
+        deny_access("grade", status=403)
+    rows = db.session.execute(
+        select(
+            Course.name,
+            Assignment.title,
+            Grade.grade_value,
+            Assignment.max_grade,
+            Grade.feedback,
+        )
+        .join(Assignment, Assignment.course_id == Course.id)
+        .join(Submission, Submission.assignment_id == Assignment.id)
+        .join(Grade, Grade.submission_id == Submission.id)
+        .where(Submission.student_id == user.id, Course.id.in_(enrolled_courses(user)))
+        .order_by(Course.name, Assignment.title, Assignment.id)
+    ).all()
+    return render_template("student_grades.html", rows=rows)

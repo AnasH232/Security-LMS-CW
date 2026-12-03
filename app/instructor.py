@@ -1,18 +1,30 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from .audit import record_event
 from .files import InvalidPDF, save_upload
-from .forms import AssignmentForm, MaterialForm
+from .forms import AssignmentForm, GradeForm, MaterialForm
 from .models import Assignment, Course, CourseMaterial, Grade, Submission, User, db
 from .permissions import (
+    can_grade_submission,
     can_teach_course,
     current_user,
     deny_access,
     has_permission,
     instructor_courses,
+    is_assigned_instructor,
     login_required,
     record_id,
 )
@@ -200,15 +212,99 @@ def add_material(course_id):
 @login_required
 def list_submissions(assignment_id):
     assignment, course = teaching_assignment(assignment_id, "submission.read")
+    user = current_user()
+    show_grades = can_teach_course(user, course.id, "grade.read")
+    query = select(Submission, User.full_name, User.university_id).join(
+        User, User.id == Submission.student_id
+    )
+    if show_grades:
+        query = query.add_columns(Grade.grade_value).outerjoin(
+            Grade, Grade.submission_id == Submission.id
+        )
     submissions = db.session.execute(
-        select(Submission, User.full_name, User.university_id)
-        .join(User, User.id == Submission.student_id)
-        .where(Submission.assignment_id == assignment.id)
-        .order_by(User.full_name, Submission.id)
+        query.where(Submission.assignment_id == assignment.id).order_by(
+            User.full_name, Submission.id
+        )
     ).all()
     return render_template(
         "instructor_submissions.html",
         course=course,
         assignment=assignment,
         submissions=submissions,
+        show_grades=show_grades,
+        can_grade=course.status == "active"
+        and has_permission(user, "grade.write", role_code="INS")
+        and is_assigned_instructor(user, course.id, can_grade=True),
     )
+
+
+@instructor.route("/submissions/<submission_id>/grade", methods=["GET", "POST"])
+@login_required
+def grade_submission(submission_id):
+    submission_id = record_id(submission_id)
+    assignment_id = (
+        db.session.scalar(
+            select(Submission.assignment_id).where(Submission.id == submission_id)
+        )
+        if submission_id
+        else None
+    )
+    if assignment_id is None:
+        deny_access("submission", submission_id)
+    assignment, _ = teaching_assignment(str(assignment_id), "grade.write")
+    submission = db.session.get(Submission, submission_id)
+    if not can_grade_submission(current_user(), submission):
+        deny_access("submission", submission_id)
+
+    grade = db.session.scalar(select(Grade).where(Grade.submission_id == submission.id))
+    form = GradeForm(obj=grade)
+    status = 200
+    if form.validate_on_submit():
+        value = form.grade_value.data
+        if (
+            value is None
+            or not value.is_finite()
+            or not 0 <= value <= assignment.max_grade
+            or value != value.quantize(Decimal("0.01"))
+        ):
+            form.grade_value.errors.append(
+                f"Enter marks from 0 to {assignment.max_grade} with up to two decimal places."
+            )
+        else:
+            value = abs(value) if value == 0 else value
+            previous = str(grade.grade_value) if grade is not None else None
+            if grade is None:
+                grade = Grade(submission_id=submission.id)
+                db.session.add(grade)
+            grade.grade_value = value
+            grade.feedback = form.feedback.data
+            grade.graded_by = current_user().id
+            try:
+                db.session.flush()
+                record_event(
+                    "grade_updated" if previous is not None else "grade_created",
+                    "success",
+                    actor_id=current_user().id,
+                    target_type="grade",
+                    target_id=grade.id,
+                    details={
+                        "previous_grade": previous,
+                        "new_grade": str(value.quantize(Decimal("0.01"))),
+                    },
+                )
+                db.session.commit()
+            except SQLAlchemyError:
+                db.session.rollback()
+                current_app.logger.warning(
+                    "Could not save a grade and its audit record."
+                )
+                abort(503, "The grade could not be saved.")
+            return redirect(
+                url_for("instructor.list_submissions", assignment_id=assignment.id),
+                code=303,
+            )
+    if form.errors:
+        status = 400
+    return render_template(
+        "instructor_grade.html", assignment=assignment, form=form
+    ), status

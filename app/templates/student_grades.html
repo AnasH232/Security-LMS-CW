@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My grades | SecureLMS{% endblock %}
+{% block content %}
+<h1>My grades</h1>
+{% if rows %}
+<table>
+    <thead><tr><th>Course</th><th>Assignment</th><th>Marks</th><th>Feedback</th></tr></thead>
+    <tbody>
+    {% for course, assignment, marks, maximum, feedback in rows %}
+        <tr><td>{{ course }}</td><td>{{ assignment }}</td><td>{{ marks }} / {{ maximum }}</td><td>{{ feedback }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No grades to show.</p>
+{% endif %}
+{% endblock %}

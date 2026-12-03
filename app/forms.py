@@ -56,6 +56,13 @@ def validate_marks(form, field):
         raise ValidationError("Enter a positive mark with up to two decimal places.")
 
 
+class GradeForm(FlaskForm):
+    grade_value = DecimalField("Marks", validators=[InputRequired()])
+    feedback = TextAreaField(
+        "Feedback", filters=[strip_text], validators=[Length(max=8000)]
+    )
+
+
 class AssignmentForm(FlaskForm):
     title = StringField(
         "Assignment title",

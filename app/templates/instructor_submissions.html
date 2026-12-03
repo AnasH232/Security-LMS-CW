@@ -5,14 +5,17 @@
 {% if submissions %}
 <table>
     <thead>
-        <tr><th>Student</th><th>Submitted</th><th>PDF</th></tr>
+        <tr><th>Student</th><th>Submitted</th><th>PDF</th>{% if show_grades %}<th>Marks</th>{% endif %}{% if can_grade %}<th>Grading</th>{% endif %}</tr>
     </thead>
     <tbody>
-        {% for submission, name, university_id in submissions %}
+        {% for row in submissions %}
+        {% set submission = row[0] %}
         <tr>
-            <td>{{ name }} ({{ university_id }})</td>
+            <td>{{ row[1] }} ({{ row[2] }})</td>
             <td>{{ submission.submitted_at.isoformat(sep=" ", timespec="seconds") }}</td>
             <td><a href="{{ url_for('files.submission_download', submission_id=submission.id) }}">Download PDF</a></td>
+            {% if show_grades %}<td>{{ row[3] if row[3] is not none else "Pending" }}</td>{% endif %}
+            {% if can_grade %}<td><a href="{{ url_for('instructor.grade_submission', submission_id=submission.id) }}">Grade submission</a></td>{% endif %}
         </tr>
         {% endfor %}
     </tbody>

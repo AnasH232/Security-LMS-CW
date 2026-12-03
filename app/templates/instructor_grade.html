@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Grade submission | SecureLMS{% endblock %}
+{% block content %}
+<h1>Grade submission</h1>
+<p>{{ assignment.title }} · Maximum marks {{ assignment.max_grade }}</p>
+<form method="post">
+    {{ form.hidden_tag() }}
+    {% for field in (form.grade_value, form.feedback) %}
+    <p>{{ field.label }} {{ field() }}</p>
+    {% for message in field.errors %}<p role="alert">{{ message }}</p>{% endfor %}
+    {% endfor %}
+    <button type="submit">Save grade</button>
+</form>
+<p><a href="{{ url_for('instructor.list_submissions', assignment_id=assignment.id) }}">Back to submissions</a></p>
+{% endblock %}
