@@ -1,0 +1,4 @@
+[securelms_backup]
+host=/var/run/postgresql
+dbname=securelms
+user=securelms_backup

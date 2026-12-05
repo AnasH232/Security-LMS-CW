@@ -22,3 +22,7 @@ python -m flask --app wsgi run --host 127.0.0.1 --no-debug
 Open `http://127.0.0.1:5000/` in your browser. Use a local demo account created with `python -m flask --app wsgi seed-demo`. To stop the app, press **Ctrl+C** in the terminal.
 
 See the [database guide](docs/schema.md) for the tables and optional setup commands.
+
+## Deploy on Ubuntu
+
+See the [deployment guide](deploy/README.md) for installation, PostgreSQL roles, HTTPS, systemd, migration, and safe stopping. The [restore guide](deploy/restore-test.md) explains how to verify an encrypted backup in isolation.

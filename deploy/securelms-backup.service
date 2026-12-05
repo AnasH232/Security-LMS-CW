@@ -1,0 +1,9 @@
+[Unit]
+Description=Create an encrypted SecureLMS backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/securelms/backup.env
+ExecStart=/opt/securelms/app/deploy/backup-with-service.sh
+UMask=0077
