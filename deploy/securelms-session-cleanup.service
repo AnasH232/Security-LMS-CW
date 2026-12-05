@@ -1,0 +1,14 @@
+[Unit]
+Description=Remove expired SecureLMS sessions
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=securelms
+Group=securelms
+WorkingDirectory=/opt/securelms/app
+EnvironmentFile=/etc/securelms/securelms.env
+ExecStart=/opt/securelms/venv/bin/python -m flask --app wsgi session_cleanup
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
