@@ -1,0 +1,4 @@
+# Put these entries before the general local rules.
+local securelms securelms_migrator peer map=securelms_service
+local securelms securelms_app      peer map=securelms_service
+local securelms securelms_backup   peer map=securelms_service

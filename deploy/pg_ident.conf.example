@@ -1,0 +1,4 @@
+# PostgreSQL map     Ubuntu account  PostgreSQL role
+securelms_service    postgres        securelms_migrator
+securelms_service    securelms       securelms_app
+securelms_service    root            securelms_backup

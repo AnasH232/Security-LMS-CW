@@ -9,7 +9,7 @@ from flask import (
     session,
     url_for,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .audit import record_event
@@ -47,7 +47,7 @@ def confirm_admin(form, permission, target=None):
     target_id = target.id if target is not None else None
     if target is not None:
         # Serialize changes that could remove the last active SYS.
-        db.session.execute(select(Role.id).where(Role.code == "SYS").with_for_update())
+        db.session.execute(select(func.pg_advisory_xact_lock(3708231)))
     users = {
         user.id: user
         for user in db.session.scalars(
