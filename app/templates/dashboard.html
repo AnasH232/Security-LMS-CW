@@ -11,6 +11,10 @@
 {% if show_admin %}<p><a href="{{ url_for('system_admin.users') }}">Manage accounts</a></p>{% endif %}
 {% if show_department %}<p><a href="{{ url_for('department.course_list') }}">Department courses</a></p>{% endif %}
 {% if show_audit %}<p><a href="{{ url_for('security.audit') }}">Audit log</a> · <a href="{{ url_for('security.events') }}">Security events</a></p>{% endif %}
-{% if show_health %}<p><a href="{{ url_for('security.health') }}">Application health</a></p>{% endif %}
+{% if show_health %}
+<p><a id="health-link" href="{{ url_for('security.health') }}">Application health</a></p>
+<p id="health-result" role="status" hidden></p>
+<script src="{{ url_for('static', filename='health.js') }}" defer></script>
+{% endif %}
 <p><a href="{{ url_for('auth.change_password') }}">Change password</a></p>
 {% endblock %}

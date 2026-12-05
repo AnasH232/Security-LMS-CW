@@ -95,9 +95,16 @@ def test_audit_is_scoped_filtered_paginated_and_read_only(academic_data):
 def test_headers_and_role_limited_health(academic_data):
     app, _, _, _, _, _ = academic_data
     assert app.test_client().get("/health").location == "/login"
-    assert teaching_client(academic_data, "stu-a").get("/health").status_code == 403
+    student = teaching_client(academic_data, "stu-a")
+    assert student.get("/health").status_code == 403
+    assert b'id="health-link"' not in student.get("/dashboard").data
     for account in ("sys", "sec"):
-        response = teaching_client(academic_data, account).get("/health")
+        client = teaching_client(academic_data, account)
+        dashboard = client.get("/dashboard")
+        assert b'id="health-link" href="/health"' in dashboard.data
+        assert b'id="health-result" role="status"' in dashboard.data
+        assert b'/static/health.js' in dashboard.data
+        response = client.get("/health")
         assert response.json == {"status": "ok"}
         assert response.headers["Cache-Control"] == "no-store"
 
