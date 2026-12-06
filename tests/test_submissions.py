@@ -4,11 +4,11 @@ from io import BytesIO
 
 import pytest
 from auth_helpers import csrf
-from pdf_samples import example_pdf
 from sqlalchemy import select
 from test_instructor import teaching_client
 
 from app import db
+from app.demo_pdf import example_pdf
 from app.models import Assignment, AuditLog, Course, Enrolment, Grade, Submission
 
 

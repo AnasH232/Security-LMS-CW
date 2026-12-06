@@ -9,6 +9,7 @@ from .auth import auth
 from .commands import (
     bootstrap_admin_command,
     issue_reset_command,
+    seed_assessment_demo_command,
     seed_demo_command,
     seed_roles_command,
 )
@@ -117,5 +118,6 @@ def create_app(environment=None):
     app.cli.add_command(seed_roles_command)
     app.cli.add_command(bootstrap_admin_command)
     app.cli.add_command(seed_demo_command)
+    app.cli.add_command(seed_assessment_demo_command)
     app.cli.add_command(issue_reset_command)
     return app

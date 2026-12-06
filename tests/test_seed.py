@@ -1,5 +1,6 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
-from secrets import token_urlsafe
+from secrets import token_hex, token_urlsafe
 from threading import Barrier
 
 from argon2 import PasswordHasher
@@ -7,14 +8,18 @@ from sqlalchemy import func, select
 
 from app import create_app, db
 from app.models import (
+    Assignment,
     AuditLog,
     Course,
+    CourseMaterial,
     CourseStaff,
     Department,
     Enrolment,
+    Grade,
     Permission,
     Role,
     RolePermission,
+    Submission,
     User,
     UserRole,
 )
@@ -260,3 +265,90 @@ def test_demo_seed_is_blocked_in_production(monkeypatch):
     assert result.exit_code == 1
     assert "only be seeded in development or testing" in result.output
     assert "Password" not in result.output
+
+
+def test_assessment_seed_creates_courses_and_submissions_in_an_empty_database(
+    migrated_app, tmp_path
+):
+    accounts = {
+        "student1": "STU",
+        "student2": "STU",
+        "instructor1": "INS",
+        "instructor2": "INS",
+        "departmentadmin": "DAD",
+        "auditofficer": "SEC",
+        "admin": "SYS",
+    }
+    passwords = {f"{name}@securelms.edu.eg": token_urlsafe(24) for name in accounts}
+    credentials = tmp_path / "credentials.json"
+    credentials.touch(mode=0o600)
+    command = ["seed-assessment-demo", "--credentials", str(credentials)]
+    runner = migrated_app.test_cli_runner()
+
+    credentials.write_text(json.dumps(dict(passwords, tunnel="guessable")))
+    result = runner.invoke(args=command)
+    assert result.exit_code == 1
+    assert "openssl rand -hex 16" in result.output
+
+    credentials.write_text(json.dumps(dict(passwords, tunnel=token_hex(16))))
+    result = runner.invoke(args=command)
+    assert result.exit_code == 0, result.output
+    with migrated_app.app_context():
+        roles = dict(
+            db.session.execute(
+                select(User.email, Role.code)
+                .join(UserRole, UserRole.user_id == User.id)
+                .join(Role, Role.id == UserRole.role_id)
+            ).all()
+        )
+        assert roles == {
+            f"{name}@securelms.edu.eg": role for name, role in accounts.items()
+        }
+        for user in db.session.scalars(select(User)):
+            assert PasswordHasher().verify(user.password_hash, passwords[user.email])
+        courses = db.session.scalars(select(Course).order_by(Course.code)).all()
+        assert [course.name for course in courses] == [
+            "course 1",
+            "course 2",
+            "course 3",
+        ]
+        staff = db.session.execute(
+            select(Course.name, User.email)
+            .join(CourseStaff, CourseStaff.course_id == Course.id)
+            .join(User, User.id == CourseStaff.user_id)
+            .order_by(Course.code)
+        ).all()
+        assert staff == [
+            ("course 1", "instructor1@securelms.edu.eg"),
+            ("course 2", "instructor1@securelms.edu.eg"),
+            ("course 3", "instructor2@securelms.edu.eg"),
+        ]
+        for course, expected_students in zip(
+            courses, ({"student1", "student2"}, {"student1"}, {"student2"}), strict=True
+        ):
+            emails = db.session.scalars(
+                select(User.email)
+                .join(Enrolment, Enrolment.student_id == User.id)
+                .where(Enrolment.course_id == course.id)
+            )
+            assert {email.split("@", 1)[0] for email in emails} == expected_students
+        assert count(Assignment) == count(CourseMaterial) == 3
+        submissions = db.session.execute(
+            select(Course.name, Submission.original_filename, Grade.grade_value)
+            .join(Assignment, Assignment.course_id == Course.id)
+            .join(Submission, Submission.assignment_id == Assignment.id)
+            .outerjoin(Grade, Grade.submission_id == Submission.id)
+        ).all()
+        assert set(submissions) == {
+            ("course 1", "assignment-1-student1.pdf", 82),
+            ("course 1", "assignment-1-student2.pdf", None),
+            ("course 2", "assignment-2-student1.pdf", None),
+        }
+        uploads = list(migrated_app.config["UPLOAD_DIR"].iterdir())
+        assert len(uploads) == 6
+        assert all(path.read_bytes().startswith(b"%PDF-") for path in uploads)
+
+    result = runner.invoke(args=command)
+    assert result.exit_code == 1
+    assert "Existing records were kept" in result.output
+    assert set(migrated_app.config["UPLOAD_DIR"].iterdir()) == set(uploads)

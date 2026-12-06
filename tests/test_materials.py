@@ -1,12 +1,12 @@
 from io import BytesIO
 
 from auth_helpers import csrf
-from pdf_samples import example_pdf
 from sqlalchemy import select
 from test_instructor import teaching_client
 
 from app import db
 from app.config import MAX_PDF_BYTES
+from app.demo_pdf import example_pdf
 from app.models import AuditLog, CourseMaterial
 
 

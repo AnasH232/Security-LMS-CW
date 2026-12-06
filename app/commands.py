@@ -6,7 +6,9 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException
 
+from .demo import read_credentials, seed_assessment_demo
 from .models import db
 from .passwords import PASSWORD_ERROR, valid_password
 from .recovery import issue_recovery
@@ -74,6 +76,23 @@ def seed_demo_command():
         )
     run_setup(seed_demo, prompt_password())
     click.echo("Fictional demo data ready.")
+
+
+@click.command("seed-assessment-demo", help="Build the assessment demo in an empty database.")
+@click.option("--credentials", type=click.Path(dir_okay=False), required=True)
+@with_appcontext
+def seed_assessment_demo_command(credentials):
+    if current_app.config["SECURELMS_MODE"] not in ("development", "testing"):
+        raise click.ClickException("Assessment data can only be seeded in development or testing.")
+    try:
+        seed_assessment_demo(read_credentials(credentials))
+    except SeedError as error:
+        raise click.ClickException(str(error)) from None
+    except HTTPException:
+        raise click.ClickException("Check that the private upload directory is ready.") from None
+    except SQLAlchemyError:
+        raise click.ClickException("Assessment setup failed. Check the database and migration.") from None
+    click.echo("Assessment demo data ready.")
 
 
 @click.command(
