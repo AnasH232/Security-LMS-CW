@@ -1,0 +1,10 @@
+{
+  "tunnel": "SET_LOCALLY",
+  "student1@securelms.edu.eg": "SET_LOCALLY",
+  "student2@securelms.edu.eg": "SET_LOCALLY",
+  "instructor1@securelms.edu.eg": "SET_LOCALLY",
+  "instructor2@securelms.edu.eg": "SET_LOCALLY",
+  "departmentadmin@securelms.edu.eg": "SET_LOCALLY",
+  "auditofficer@securelms.edu.eg": "SET_LOCALLY",
+  "admin@securelms.edu.eg": "SET_LOCALLY"
+}
